@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { healthCodes, healthPeriod, healthResult, HEALTH_ROYALTY_STATUSES, HEALTH_SUPPLY_TARGET, portalHealth, bimonthlyRevenueHealth, royaltyHealth, summarizeHealth, supplyHealth, DAY_MS } from "./health-v4";
+import { healthCodes, healthPeriod, healthResult, HEALTH_SUPPLY_TARGET, portalHealth, bimonthlyRevenueHealth, summarizeHealth, supplyHealth, DAY_MS } from "./health-v4";
 import { confirmedCentralPurchases } from "./health-v4-supply";
 import { evaluationBranchWhere, isEvaluationExcludedHotel } from "../branch-evaluation-eligibility";
 
@@ -9,14 +9,14 @@ export async function loadHealthV4Preview(tx: Prisma.TransactionClient, branchId
   const branch = await tx.branch.findFirst({ where: evaluationBranchWhere({ id: branchId, archivedAt: null }), select: { id: true, branchName: true, openingDate: true, concept: true, conceptType: true } });
   if (!branch) throw new Error("Şube bulunamadı.");
   if (isEvaluationExcludedHotel(branch)) throw new Error("Otel şubeleri değerlendirme dışındadır.");
+  const finance = healthResult("FINANCE", "WAITING_DATA", "Muhasebe programından dönemin royalty ve tahsilat bilgileri girilmeli.", null, {}, [], "4.2-finance-manual-accounting-70-30");
   const window = { start: period.start, end: period.activityEnd, activityStart: branch.openingDate && branch.openingDate > period.start ? branch.openingDate : period.start, activeDays: branch.openingDate ? Math.max(0, Math.floor((period.activityEnd.getTime() - branch.openingDate.getTime()) / DAY_MS)) : null };
   if (period.trial) {
-    const results = healthCodes.map(code => healthResult(code, "WAITING_DATA", "Dönem başlamadı; deneme verisi girilebilir. Resmî hesaplama yapılmaz.", null, code === "SUPPLY" ? { expectedRatio: HEALTH_SUPPLY_TARGET, taxBasis: "VAT_INCLUDED", testMode: true } : {}));
+    const results = healthCodes.map(code => code === "FINANCE" ? finance : healthResult(code, "WAITING_DATA", "Dönem başlamadı; deneme verisi girilebilir. Resmî hesaplama yapılmaz.", null, code === "SUPPLY" ? { expectedRatio: HEALTH_SUPPLY_TARGET, taxBasis: "VAT_INCLUDED", testMode: true } : {}));
     return { branch, period, supplyWindow: window, currency: null, results, summary: summarizeHealth(results), testMode: true as const };
   }
   const revenue = await tx.branchRevenueRecord.findMany({ where: { branchId, year: period.year, month: { in: [period.month, period.month + 1] }, periodType: "MONTHLY", status: { in: ["APPROVED", "LOCKED"] }, approvedAt: { lt: period.asOf } }, select: { id: true, month: true, grossRevenue: true, targetRevenue: true, currency: true } });
   const assignments = await tx.auditAssignment.findMany({ where: { branchId, auditType: "REMOTE_AUDIT", status: { not: "CANCELLED" }, dueAt: { gte: period.start, lt: period.activityEnd } }, select: { id: true, dueAt: true, status: true, audit: { select: { id: true, status: true, submittedAt: true, reviewedAt: true, completedAt: true, maximumScore: true, percentageScore: true } } } });
-  const royalties = await tx.royaltyAccrual.findMany({ where: { branchId, status: { in: HEALTH_ROYALTY_STATUSES }, approvedAt: { lt: period.asOf }, dueDate: { gte: period.start, lt: period.activityEnd } }, include: { paymentAllocations: { include: { payment: true } } } });
   const shipments = await tx.shipment.findMany({ where: { status: "DELIVERED", deliveredAt: { gte: window.activityStart, lt: window.end }, order: { branchId, orderType: "FRANCHISE_SALE", status: { notIn: ["CANCELLED", "REJECTED"] } } }, select: { id: true, order: { select: { currency: true } }, items: { select: { id: true, deliveredQuantity: true, shippedQuantity: true, orderItem: { select: { quantity: true, lineTotal: true } } } } } });
   const returns = await tx.returnRequest.findMany({ where: { status: "COMPLETED", completedAt: { gte: window.activityStart, lt: window.end }, order: { branchId, orderType: "FRANCHISE_SALE" } }, select: { id: true, order: { select: { currency: true } }, items: { select: { id: true, acceptedQuantity: true, orderItem: { select: { quantity: true, lineTotal: true } } } } } });
   const currency = revenue[0]?.currency;
@@ -28,7 +28,7 @@ export async function loadHealthV4Preview(tx: Prisma.TransactionClient, branchId
   const supply = supplyHealth({ netRevenue: gross, netPurchases: central.amount, expectedRatio: HEALTH_SUPPLY_TARGET, activeDays: window.activeDays, sourceRecordIds: [...revenue.map(row => row.id), ...central.sourceRecordIds, ...shipments.map(row => row.id), ...returns.map(row => row.id)], issues: [...central.issues, ...(completeRevenue ? [] : ["İki aylık dönem ve her iki ayın onaylı KDV dahil ciroları bekleniyor."])] });
   supply.method = "4.1-supply-bimonthly-gross-27-shadow";
   Object.assign(supply.rawInputSnapshot, { taxBasis: "VAT_INCLUDED", periodStart: period.start.toISOString(), periodEnd: period.end.toISOString() });
-  const results = [bimonthlyRevenueHealth(revenue, period.month), royaltyHealth(royalties, period.asOf), portalHealth(assignments, period.asOf), supply];
+  const results = [bimonthlyRevenueHealth(revenue, period.month), finance, portalHealth(assignments, period.asOf), supply];
   if (branch.openingDate && branch.openingDate > period.start && branch.openingDate < period.end) results[0] = healthResult("REVENUE", "WAITING_VERIFICATION", "Açılış dönemi hedefi doğrulanmalıdır; otomatik bölünmedi.");
   if (!period.complete) results[0] = healthResult("REVENUE", "WAITING_DATA", "İki aylık dönem henüz tamamlanmadı.");
   for (const code of healthCodes) if (!results.some(row => row.code === code)) results.push(healthResult(code, "WAITING_DATA", "Manuel veri bekleniyor."));

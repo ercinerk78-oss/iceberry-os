@@ -74,6 +74,8 @@ test("preview rereads approved OS data, preserves source IDs and never writes a 
   assert.equal(second.results.find(result => result.code === "REVENUE")!.score, 100);
   assert.equal(first.results.find(result => result.code === "REVENUE")!.score, 90);
   assert.equal(second.testMode, true);
-  assert.deepEqual(new Set(calls), new Set(["monthly", "portal", "royalty", "shipment", "returns"]));
+  assert.deepEqual(new Set(calls), new Set(["monthly", "portal", "shipment", "returns"]));
+  assert.equal(first.results.find(result => result.code === "FINANCE")!.score, null);
+  assert.equal(first.results.find(result => result.code === "FINANCE")!.method, "4.2-finance-manual-accounting-70-30");
   // The fixture has no snapshot, task, notification, ledger or write methods.
 });

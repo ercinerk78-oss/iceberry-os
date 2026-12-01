@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { calculateManualHealth, manualHealthSchema } from "./health-v4-manual";
+import { calculateManualHealth, manualHealthSchema, mergeManualFinance } from "./health-v4-manual";
 import { loadHealthV4Preview } from "./health-v4-sources";
 import { defaultHealthWeights, HEALTH_V4_VERSION, summarizeHealth } from "./health-v4";
 import { physicalAuditHealth } from "./health-v4-physical";
@@ -23,12 +23,13 @@ export async function loadMonthlyHealthDraft(tx: Prisma.TransactionClient, branc
   return { ...preview, results, summary: summarizeHealth(results, defaultHealthWeights, physical.criticalFoodSafetyVerified), criticalFoodSafetyVerified: physical.criticalFoodSafetyVerified, draft, inputs, documents, audits: audits.map(row => ({ id: row.id, date: row.auditDate.toISOString(), score: row.score, status: row.status, version: row.updatedAt.toISOString(), reportId: row.reportDocumentId, reportName: row.reportDocument?.originalFileName ?? "" })) };
 }
 
-export async function saveMonthlyHealthDraft(tx: Prisma.TransactionClient, branchId: string, month: string, userId: string, inputs: unknown, version: string, now = new Date()) {
-  const parsed = manualHealthSchema.parse(inputs);
+export async function saveMonthlyHealthDraft(tx: Prisma.TransactionClient, branchId: string, month: string, userId: string, inputs: unknown, version: string, now = new Date(), canEditFinance = false) {
+  const submitted = manualHealthSchema.parse(inputs);
   // Serialize saves for this branch/month before checking the optimistic version.
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`health-v4:${branchId}:${month}`}))`;
   const current = await loadMonthlyHealthDraft(tx, branchId, month, null, now);
   assertHealthDraftEditable(current.draft, version);
+  const parsed = mergeManualFinance(current.inputs, submitted, canEditFinance);
   const manual = calculateManualHealth(parsed);
   const results = current.results.map(row => manual.find(item => item.code === row.code) ?? row);
   const summary = summarizeHealth(results, defaultHealthWeights, current.criticalFoodSafetyVerified);
@@ -42,9 +43,15 @@ export async function saveMonthlyHealthDraft(tx: Prisma.TransactionClient, branc
   const saved = current.draft
     ? await tx.branchHealthScoreSnapshot.update({ where: { id: current.draft.id }, data })
     : await tx.branchHealthScoreSnapshot.create({ data: { ...data, branchId, evaluationMonth: month, revision: current.period.trial ? 0 : 1, status: current.period.trial ? "TEST_DRAFT" : "DRAFT", createdById: userId } });
+  const financeChanged = JSON.stringify(current.inputs.finance) !== JSON.stringify(parsed.finance);
+  if (financeChanged) await tx.auditLog.create({ data: {
+    userId, action: "HEALTH_MANUAL_FINANCE_SAVED", entityType: "BranchHealthScoreSnapshot", entityId: saved.id,
+    description: `${month} dönemi sağlık puanı için muhasebe programı manuel finans girişi.`,
+    oldValue: JSON.stringify(current.inputs.finance ?? null), newValue: JSON.stringify(parsed.finance ?? null),
+  } });
   await tx.branchTimelineEvent.create({ data: {
     branchId, userId, action: "HEALTH_DRAFT_SAVED", entityType: "BranchHealthScoreSnapshot", entityId: saved.id,
-    oldValue: JSON.stringify(current.draft?.manualInputs ?? null), newValue: JSON.stringify(parsed),
+    oldValue: JSON.stringify({ ...current.inputs, finance: undefined }), newValue: JSON.stringify({ ...parsed, finance: undefined, financeChanged }),
     description: `${month} başlangıçlı iki aylık sağlık puanı ${current.period.trial ? "deneme kaydı" : "taslağı"} kaydedildi.`,
   } });
   return saved;

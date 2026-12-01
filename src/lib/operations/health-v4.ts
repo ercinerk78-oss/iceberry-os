@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-export const HEALTH_V4_VERSION = "4.1.0-bimonthly-gross-27";
+export const HEALTH_V4_VERSION = "4.2.0-manual-finance";
 export const HEALTH_SUPPLY_TARGET = 27;
 export function healthPeriod(value: string, now = new Date(), allowTrial = false) {
   if (!/^20\d{2}-(01|03|05|07|09|11)$/.test(value)) throw new Error("İki aylık dönem için Ocak, Mart, Mayıs, Temmuz, Eylül veya Kasım seçin.");

@@ -16,7 +16,7 @@ test("health drafts protect locked records and concurrent edits", () => {
 test("trial values save and reload in revision zero without modifying operational records", async () => {
   const now = new Date("2026-12-01T10:00:00Z");
   let stored: Record<string, unknown> | null = null;
-  let timelineCount = 0, lockCount = 0;
+  let timelineCount = 0, lockCount = 0, financeAuditCount = 0;
   const tx = {
     $queryRaw: async () => { lockCount++; return []; },
     branch: { findFirst: async () => ({ id: "branch", branchName: "Gerçek şube", openingDate: null, concept: null, conceptType: null }) },
@@ -28,7 +28,8 @@ test("trial values save and reload in revision zero without modifying operationa
       create: async ({ data }: { data: Record<string, unknown> }) => { stored = { ...data, id: "trial", updatedAt: now }; return stored; },
       update: async ({ data }: { data: Record<string, unknown> }) => { stored = { ...stored, ...data, updatedAt: new Date(now.getTime() + 1000) }; return stored; },
     },
-    branchTimelineEvent: { create: async () => { timelineCount++; } },
+    branchTimelineEvent: { create: async ({ data }: { data: { oldValue: string; newValue: string } }) => { assert.ok(!data.oldValue.includes("amountDue")); assert.ok(!data.newValue.includes("amountDue")); timelineCount++; } },
+    auditLog: { create: async () => { financeAuditCount++; } },
   } as unknown as Prisma.TransactionClient;
   const inputs = { google: { stars: 4, reviews: 100, target: 100 } };
   const saved = await saveMonthlyHealthDraft(tx, "branch", "2027-01", "user", inputs, "", now);
@@ -41,5 +42,15 @@ test("trial values save and reload in revision zero without modifying operationa
   await assert.rejects(() => saveMonthlyHealthDraft(tx, "branch", "2027-01", "user", inputs, "", now));
   assert.equal(timelineCount, 2);
   assert.equal(lockCount, 3);
+  const finance = { amountDue: 10000, paid: 8000, onTime: 6000, maxOverdueDays: 31, confirmed: true };
+  const currentVersion = (await loadMonthlyHealthDraft(tx, "branch", "2027-01", null, now)).draft!.updatedAt.toISOString();
+  await saveMonthlyHealthDraft(tx, "branch", "2027-01", "user", { ...inputs, finance }, currentVersion, now, true);
+  assert.equal(financeAuditCount, 1);
+  const withFinance = await loadMonthlyHealthDraft(tx, "branch", "2027-01", null, now);
+  assert.equal(withFinance.results.find(row => row.code === "FINANCE")!.score, 66);
+  await saveMonthlyHealthDraft(tx, "branch", "2027-01", "other-user", inputs, withFinance.draft!.updatedAt.toISOString(), now, false);
+  const preserved = await loadMonthlyHealthDraft(tx, "branch", "2027-01", null, now);
+  assert.deepEqual(preserved.inputs.finance, finance);
+  assert.equal(financeAuditCount, 1);
   // No stock, finance, branch update or automatic-source model exists on this fixture.
 });
