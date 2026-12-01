@@ -1,6 +1,6 @@
 # Private Document Storage Migration
 
-Status: compatibility code only. No private store has been connected, no files moved, no public URLs revoked.
+Status (2026-12-01): a separate private store is connected to production. The production runtime check passed private upload, authenticated read, SHA-256 equality, anonymous denial (403), scoped upload authorization and removal of the temporary check object. New uploads are enabled through BLOB_PRIVATE_STORE_ID in the activation deployment. Existing public files have NOT been migrated and their URLs have NOT been revoked.
 
 ## Configuration
 
@@ -30,6 +30,6 @@ Before deleting originals, restore old references and old upload settings to rol
 
 ## Outstanding checks
 
-- No real private upload/download has been tested yet.
+- Re-run the production settings diagnostic after deployment. A provider connectivity check does not replace per-module upload/preview and role-access tests.
 - A blank embedded browser PDF view is not evidence of a valid or broken PDF response. Verify in an actual PDF-capable browser and compare response bytes.
 - Record-level authorization and retention must be reviewed for every media route, not just the document list.
