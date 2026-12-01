@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Prisma } from "@prisma/client";
-import { buildComplianceRow, compliancePeriod, loadSupplyComplianceReport } from "./supply-compliance-report";
+import { buildComplianceRow, compliancePeriod, loadSupplyComplianceReport, resolveSupplyBranchId } from "./supply-compliance-report";
 const period = compliancePeriod("2026-09", new Date("2026-12-01T09:00:00Z"));
 const branch = { id: "b", branchName: "Şube", city: "Antalya" };
 const revenues = [{ id: "r1", month: 9, grossRevenue: 400000, currency: "TRY", status: "APPROVED" }, { id: "r2", month: 10, grossRevenue: 600000, currency: "TRY", status: "LOCKED" }];
@@ -45,7 +45,7 @@ test("loader scopes every source and reads gross totals without writing alerts o
     branch: { findMany: async ({ where }: { where: Prisma.BranchWhereInput }) => { assert.deepEqual(where.id, { in: ["b"] }); calls++; return [branch]; } },
     branchRevenueRecord: { findMany: async ({ where }: { where: Prisma.BranchRevenueRecordWhereInput }) => { assert.deepEqual(where.branchId, { in: ["b"] }); assert.deepEqual(where.status, { in: ["DRAFT", "SUBMITTED", "APPROVED", "LOCKED"] }); assert.deepEqual(where.month, { in: [9, 10] }); calls++; return revenues.map(row => ({ ...row, branchId: "b" })); } },
     franchiseOrder: { findMany: async ({ where }: { where: Prisma.FranchiseOrderWhereInput }) => {
-      assert.deepEqual(where.branchId, { in: ["b"] }); assert.equal(where.orderType, "FRANCHISE_SALE"); calls++;
+      assert.deepEqual((where.OR as Prisma.FranchiseOrderWhereInput[])[0].branchId, { in: ["b"] }); assert.equal(where.orderType, "FRANCHISE_SALE"); calls++;
       return [{ id: "order", branchId: "b", warehouseId: "w", currency: "TRY", items: [{ productId: "p", quantity: 10, lineTotal: 540000 }] }];
     } },
     stockMovement: { findMany: async ({ where }: { where: Prisma.StockMovementWhereInput }) => {
@@ -53,11 +53,19 @@ test("loader scopes every source and reads gross totals without writing alerts o
       assert.equal((where.occurredAt as Prisma.DateTimeFilter).gte?.toString(), period.start.toString()); calls++;
       return [{ id: "d", referenceId: "order", warehouseId: "w", productId: "p", quantity: 5 }];
     } },
-    returnRequest: { findMany: async ({ where }: { where: Prisma.ReturnRequestWhereInput }) => { assert.equal(where.status, "COMPLETED"); assert.deepEqual((where.order as Prisma.FranchiseOrderWhereInput).branchId, { in: ["b"] }); calls++; return []; } },
+    returnRequest: { findMany: async ({ where }: { where: Prisma.ReturnRequestWhereInput }) => { assert.equal(where.status, "COMPLETED"); assert.ok((where.order as Prisma.FranchiseOrderWhereInput).OR); calls++; return []; } },
   } as unknown as Prisma.TransactionClient;
   const result = await loadSupplyComplianceReport(tx, "2026-09", ["b"], "", new Date("2026-12-01T09:00:00Z"));
   assert.equal(result.rows[0].actualRatio, "27.00");
   assert.equal(calls, 5);
+});
+
+test("legacy group orders resolve only with one unambiguous authorized active branch", () => {
+  assert.equal(resolveSupplyBranchId({ branchId: "b" }, ["b"]), "b");
+  assert.equal(resolveSupplyBranchId({ branchId: null, franchisee: { branches: [{ id: "b" }] } }, ["b"]), "b");
+  assert.equal(resolveSupplyBranchId({ branchId: null, franchisee: { branches: [{ id: "b" }, { id: "other" }] } }, ["b"]), null);
+  assert.equal(resolveSupplyBranchId({ branchId: "other", franchisee: { branches: [{ id: "b" }] } }, ["b"]), null);
+  assert.equal(resolveSupplyBranchId({ branchId: null, franchisee: { branches: [{ id: "other" }] } }, ["b"]), null);
 });
 
 test("entered draft revenues are visible but never produce a definitive violation", () => {

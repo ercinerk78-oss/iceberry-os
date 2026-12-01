@@ -12,6 +12,11 @@ export function compliancePeriod(value: string, now = new Date()) {
 }
 type Revenue = { id: string; month: number; grossRevenue: number; currency: string; status: string };
 type SupplyLine = { id: string; quantity: number; orderedQuantity: number; lineSubtotal: number; currency: string };
+export function resolveSupplyBranchId(order: { branchId: string | null; franchisee?: { branches: { id: string }[] } | null }, allowedIds: string[]) {
+  if (order.branchId) return allowedIds.includes(order.branchId) ? order.branchId : null;
+  const linked = order.franchisee?.branches ?? [];
+  return linked.length === 1 && allowedIds.includes(linked[0].id) ? linked[0].id : null;
+}
 export type ComplianceRow = {
   branchId: string; branchName: string; city: string; currency: string | null;
   grossRevenue: string | null; grossPurchases: string | null; actualRatio: string | null;
@@ -51,23 +56,26 @@ export function buildComplianceRow(branch: { id: string; branchName: string; cit
 
 export async function loadSupplyComplianceReport(tx: Prisma.TransactionClient, value: string, branchIds: string[] | null, query: string, now = new Date()) {
   const period = compliancePeriod(value, now);
-  const branches = await tx.branch.findMany({ where: { archivedAt: null, ...(branchIds ? { id: { in: branchIds } } : {}), ...(query ? { OR: [{ branchName: { contains: query, mode: "insensitive" } }, { city: { contains: query, mode: "insensitive" } }] } : {}) }, select: { id: true, branchName: true, city: true }, orderBy: { branchName: "asc" } });
+  const branches = await tx.branch.findMany({ where: { archivedAt: null, ...(branchIds ? { id: { in: branchIds } } : {}), ...(query ? { OR: [{ branchName: { contains: query, mode: "insensitive" } }, { city: { contains: query, mode: "insensitive" } }] } : {}) }, select: { id: true, branchName: true, city: true, franchiseeId: true }, orderBy: { branchName: "asc" } });
   const ids = branches.map(row => row.id);
+  const groupIds = [...new Set(branches.map(row => row.franchiseeId).filter((id): id is string => !!id))];
+  const orderScope = { orderType: "FRANCHISE_SALE", OR: [{ branchId: { in: ids } }, { branchId: null, franchiseeId: { in: groupIds } }] };
+  const groupSelect = { branches: { where: { archivedAt: null }, select: { id: true } } };
   const revenues = await tx.branchRevenueRecord.findMany({ where: { branchId: { in: ids }, year: period.year, month: { in: [period.month, period.month + 1] }, periodType: "MONTHLY", status: { in: [...VISIBLE_REVENUE_STATUSES] }, OR: [{ approvedAt: null }, { approvedAt: { lte: now } }] }, select: { id: true, branchId: true, month: true, grossRevenue: true, currency: true, status: true } });
-  const orders = await tx.franchiseOrder.findMany({ where: { branchId: { in: ids }, orderType: "FRANCHISE_SALE", status: { notIn: ["CANCELLED", "REJECTED"] } }, select: { id: true, branchId: true, warehouseId: true, currency: true, items: { select: { productId: true, quantity: true, lineTotal: true } } } });
+  const orders = await tx.franchiseOrder.findMany({ where: { ...orderScope, status: { notIn: ["CANCELLED", "REJECTED"] } }, select: { id: true, branchId: true, franchisee: { select: groupSelect }, warehouseId: true, currency: true, items: { select: { productId: true, quantity: true, lineTotal: true } } } });
   const movements = await tx.stockMovement.findMany({ where: { movementType: "SHIPMENT_OUT", direction: "OUT", referenceType: "SHIPMENT", referenceId: { in: orders.map(row => row.id) }, occurredAt: { gte: period.start, lt: period.activityEnd } }, select: { id: true, referenceId: true, warehouseId: true, productId: true, quantity: true } });
-  const returns = await tx.returnRequest.findMany({ where: { status: "COMPLETED", completedAt: { gte: period.start, lt: period.activityEnd }, order: { branchId: { in: ids }, orderType: "FRANCHISE_SALE" } }, select: { order: { select: { branchId: true, currency: true } }, items: { select: { id: true, acceptedQuantity: true, orderItem: { select: { quantity: true, lineTotal: true } } } } } });
+  const returns = await tx.returnRequest.findMany({ where: { status: "COMPLETED", completedAt: { gte: period.start, lt: period.activityEnd }, order: orderScope }, select: { order: { select: { branchId: true, franchisee: { select: groupSelect }, currency: true } }, items: { select: { id: true, acceptedQuantity: true, orderItem: { select: { quantity: true, lineTotal: true } } } } } });
   return { period, rows: branches.map(branch => {
     const deliveries: SupplyLine[] = [];
     const issues: string[] = [];
-    for (const order of orders.filter(row => row.branchId === branch.id)) {
+    for (const order of orders.filter(row => resolveSupplyBranchId(row, ids) === branch.id)) {
       for (const movement of movements.filter(row => row.referenceId === order.id)) {
         const lines = order.items.filter(item => item.productId === movement.productId);
         if (lines.length !== 1 || movement.warehouseId !== order.warehouseId) { issues.push("Stok çıkışı sipariş kalemi veya depoyla güvenli eşleştirilemedi."); continue; }
         deliveries.push({ id: movement.id, quantity: movement.quantity, orderedQuantity: lines[0].quantity, lineSubtotal: lines[0].lineTotal, currency: order.currency });
       }
     }
-    const refunds = returns.filter(row => row.order.branchId === branch.id).flatMap(row => row.items.map(item => ({ id: item.id, quantity: item.acceptedQuantity, orderedQuantity: item.orderItem.quantity, lineSubtotal: item.orderItem.lineTotal, currency: row.order.currency })));
+    const refunds = returns.filter(row => resolveSupplyBranchId(row.order, ids) === branch.id).flatMap(row => row.items.map(item => ({ id: item.id, quantity: item.acceptedQuantity, orderedQuantity: item.orderItem.quantity, lineSubtotal: item.orderItem.lineTotal, currency: row.order.currency })));
     return buildComplianceRow(branch, revenues.filter(row => row.branchId === branch.id), deliveries, refunds, period, issues);
   }) };
 }
