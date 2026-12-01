@@ -2,14 +2,14 @@ import { Prisma } from "@prisma/client";
 
 export const HEALTH_V4_VERSION = "4.1.0-bimonthly-gross-27";
 export const HEALTH_SUPPLY_TARGET = 27;
-export function healthPeriod(value: string, now = new Date()) {
+export function healthPeriod(value: string, now = new Date(), allowTrial = false) {
   if (!/^20\d{2}-(01|03|05|07|09|11)$/.test(value)) throw new Error("İki aylık dönem için Ocak, Mart, Mayıs, Temmuz, Eylül veya Kasım seçin.");
   const [year, month] = value.split("-").map(Number);
   if (year < 2027) throw new Error("İki aylık değerlendirme Ocak 2027 itibarıyla başlar.");
   const start = new Date(Date.UTC(year, month - 1, 1, -3));
   const end = new Date(Date.UTC(year, month + 1, 1, -3));
-  if (start > now) throw new Error("Değerlendirme dönemi henüz başlamadı.");
-  return { year, month, start, end, asOf: new Date(now), activityEnd: new Date(Math.min(now.getTime(), end.getTime())), complete: now >= end };
+  if (start > now && !allowTrial) throw new Error("Değerlendirme dönemi henüz başlamadı.");
+  return { year, month, start, end, asOf: new Date(now), activityEnd: new Date(Math.max(start.getTime(), Math.min(now.getTime(), end.getTime()))), complete: now >= end, trial: start > now };
 }
 
 export function bimonthlyRevenueHealth(rows: { id: string; month: number; grossRevenue: number; targetRevenue: number | null; currency: string }[], firstMonth: number) {

@@ -8,6 +8,11 @@ test("fixed two month periods start in 2027 and respect Turkey boundaries", () =
   assert.equal(period.complete, true);
   assert.equal(healthPeriod("2027-11", now).end.toISOString(), "2027-12-31T21:00:00.000Z");
   for (const value of ["2026-11", "2027-02", "2027-12", "2029-01"]) assert.throws(() => healthPeriod(value, now));
+  const trial = healthPeriod("2027-01", new Date("2026-12-01T09:00:00Z"), true);
+  assert.equal(trial.trial, true);
+  assert.equal(trial.complete, false);
+  assert.equal(trial.activityEnd.toISOString(), trial.start.toISOString());
+  assert.equal(trial.asOf.toISOString(), "2026-12-01T09:00:00.000Z");
 });
 test("two month revenue sums targets rather than averaging monthly percentages", () => {
   const rows = [{ id: "a", month: 1, grossRevenue: 100, targetRevenue: 100, currency: "TRY" }, { id: "b", month: 2, grossRevenue: 100, targetRevenue: 300, currency: "TRY" }];

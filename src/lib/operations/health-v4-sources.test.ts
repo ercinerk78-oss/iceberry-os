@@ -3,6 +3,16 @@ import test from "node:test";
 import type { Prisma } from "@prisma/client";
 import { loadHealthV4Preview } from "./health-v4-sources";
 
+test("prelaunch trials load real branch only without querying future finance or supply", async () => {
+  const tx = { branch: { findFirst: async () => ({ id: "branch", branchName: "Şube", openingDate: null, concept: null, conceptType: null }) } } as unknown as Prisma.TransactionClient;
+  const row = await loadHealthV4Preview(tx, "branch", "2027-01", null, new Date("2026-12-01T09:00:00Z"));
+  assert.equal(row.period.trial, true);
+  assert.equal(row.results.length, 10);
+  assert.ok(row.results.every(result => result.score === null));
+  assert.equal(row.summary.rawScore, null);
+  assert.equal(row.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.expectedRatio, 27);
+});
+
 test("preview rereads approved OS data, preserves source IDs and never writes a score or financial record", async () => {
   let grossRevenue = 720000;
   const branchId = "branch";

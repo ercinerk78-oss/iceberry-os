@@ -4,10 +4,14 @@ import { confirmedCentralPurchases } from "./health-v4-supply";
 
 export async function loadHealthV4Preview(tx: Prisma.TransactionClient, branchId: string, evaluationMonth: string, _expectedRatio: number | null = null, now = new Date()) {
   void _expectedRatio; // Legacy preview argument cannot override the approved 27% policy.
-  const period = healthPeriod(evaluationMonth, now);
+  const period = healthPeriod(evaluationMonth, now, true);
   const branch = await tx.branch.findFirst({ where: { id: branchId, archivedAt: null }, select: { id: true, branchName: true, openingDate: true, concept: true, conceptType: true } });
   if (!branch) throw new Error("Şube bulunamadı.");
   const window = { start: period.start, end: period.activityEnd, activityStart: branch.openingDate && branch.openingDate > period.start ? branch.openingDate : period.start, activeDays: branch.openingDate ? Math.max(0, Math.floor((period.activityEnd.getTime() - branch.openingDate.getTime()) / DAY_MS)) : null };
+  if (period.trial) {
+    const results = healthCodes.map(code => healthResult(code, "WAITING_DATA", "Dönem başlamadı; deneme verisi girilebilir. Resmî hesaplama yapılmaz.", null, code === "SUPPLY" ? { expectedRatio: HEALTH_SUPPLY_TARGET, taxBasis: "VAT_INCLUDED", testMode: true } : {}));
+    return { branch, period, supplyWindow: window, currency: null, results, summary: summarizeHealth(results), testMode: true as const };
+  }
   const revenue = await tx.branchRevenueRecord.findMany({ where: { branchId, year: period.year, month: { in: [period.month, period.month + 1] }, periodType: "MONTHLY", status: { in: ["APPROVED", "LOCKED"] }, approvedAt: { lt: period.asOf } }, select: { id: true, month: true, grossRevenue: true, targetRevenue: true, currency: true } });
   const assignments = await tx.auditAssignment.findMany({ where: { branchId, auditType: "REMOTE_AUDIT", status: { not: "CANCELLED" }, dueAt: { gte: period.start, lt: period.activityEnd } }, select: { id: true, dueAt: true, status: true, audit: { select: { id: true, status: true, submittedAt: true, reviewedAt: true, completedAt: true, maximumScore: true, percentageScore: true } } } });
   const royalties = await tx.royaltyAccrual.findMany({ where: { branchId, status: { in: HEALTH_ROYALTY_STATUSES }, approvedAt: { lt: period.asOf }, dueDate: { gte: period.start, lt: period.activityEnd } }, include: { paymentAllocations: { include: { payment: true } } } });

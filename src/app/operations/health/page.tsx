@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HealthManualForm } from "@/components/operations/health-v4-manual-form";
 import { HealthPhysicalForm } from "@/components/operations/health-v4-physical-form";
+import { HealthSupplyCalculator } from "@/components/operations/health-v4-supply-calculator";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,9 +57,12 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
       {!branches.length ? <p>Görüntüleyebileceğiniz atanmış şube bulunmuyor.</p> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {preview ? <>
+        {preview.period.trial ? <p role="status" className="border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950">Dönem öncesi deneme · Girişler ayrı deneme kaydı olarak saklanır. 2027’deki resmî dönem verilerine aktarılmaz.</p> : null}
+        {preview.draft ? <p className="text-sm">{preview.draft.status === "TEST_DRAFT" ? "Deneme kaydı" : "Taslak"} · Son kayıt: {preview.draft.updatedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</p> : null}
+        <HealthSupplyCalculator />
         {preview.summary.risk ? <p role="status" className={preview.criticalFoodSafetyVerified ? "border-l-4 border-red-600 bg-red-50 p-3 font-semibold text-red-900" : "text-sm font-semibold"}>Risk durumu: {preview.summary.risk}{preview.criticalFoodSafetyVerified ? " · Onaylı açık gıda güvenliği ihlali" : ""}</p> : null}
-        <HealthPhysicalForm branchId={branchId!} documents={preview.documents} audits={preview.audits} canApprove={["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(user.role)} />
-        <HealthManualForm key={`${branchId}:${month}`} branchId={branchId!} month={month} initial={preview.inputs} version={preview.draft?.updatedAt.toISOString() ?? ""} locked={!!preview.draft && preview.draft.status !== "DRAFT"} />
+        <HealthManualForm key={`${branchId}:${month}`} branchId={branchId!} month={month} initial={preview.inputs} version={preview.draft?.updatedAt.toISOString() ?? ""} locked={!!preview.draft && !["DRAFT", "TEST_DRAFT"].includes(preview.draft.status)} />
+        <HealthPhysicalForm key={branchId} branchId={branchId!} documents={preview.documents} audits={preview.audits} canApprove={["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(user.role)} />
         <section className="grid gap-3 sm:grid-cols-3">
           <Card><CardContent className="p-4"><p className="text-sm">Geçici puan</p><p className="mt-2 text-2xl font-semibold">{preview.summary.rawScore == null ? "Veri Bekleniyor" : `${preview.summary.rawScore.toLocaleString("tr-TR")} / 100`}</p></CardContent></Card>
           <Card><CardContent className="p-4"><p className="text-sm">Geçerli veri kapsamı</p><p className="mt-2 text-2xl font-semibold">%{preview.summary.coverage.toLocaleString("tr-TR")}</p></CardContent></Card>
