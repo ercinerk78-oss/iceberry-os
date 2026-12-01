@@ -28,7 +28,7 @@ export async function saveOrderDraftTransaction(tx: Prisma.TransactionClient, in
     }
     if (input.command !== "save") {
       const saved = await tx.franchiseOrder.findUnique({ where: { id: input.id }, include: { items: true } });
-      const sameItems = saved && saved.items.length === input.items.length && input.items.every(item => saved.items.some(line => line.productId === item.productId && line.quantity === item.quantity && line.manualShortShipment === item.manualShortShipment));
+      const sameItems = saved && saved.items.length === input.items.length && input.items.every(item => saved.items.some(line => line.productId === item.productId && line.quantity === item.quantity && line.manualShortShipment === item.manualShortShipment && (line.manualMissingQuantity ?? null) === (item.manualMissingQuantity ?? null)));
       if (!saved || !sameItems || (saved.branchId || "") !== (input.branchId || "") || (saved.notes || "") !== (input.notes || "") || saved.invoicePreference !== input.invoicePreference || (saved.requestedDeliveryDate?.toISOString().slice(0, 10) || "") !== (input.requestedDeliveryDate || "") || (!saved.branchId && (saved.franchiseeId || "") !== (input.franchiseeId || ""))) throw new Error("Merkeze göndermeden önce sipariş değişikliklerini kaydedin.");
     }
     const [warehouse, branch, group, products] = await Promise.all([

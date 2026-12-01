@@ -30,6 +30,19 @@ function fixture() {
   };
   return { tx: tx as unknown as Prisma.TransactionClient, events, get: () => ({ stored, lines }), setAvailable: (quantity: number) => { available = quantity; }, setLegacyStage: (stage: string) => { assert.ok(stored); stored.warehouseDraftStage = stage; } };
 }
+
+test("missing quantities survive save and list submission without stock writes", async () => {
+  const f = fixture();
+  f.setAvailable(0);
+  const data = { ...input, branchId: "b", items: [{ ...input.items[0], manualShortShipment: true, manualMissingQuantity: 5 }] };
+  const saved = await saveOrderDraftTransaction(f.tx, data, "user");
+  assert.equal((f.get().lines[0] as { manualMissingQuantity: number }).manualMissingQuantity, 5);
+  f.setLegacyStage("SELF_DELIVERY");
+  await assert.rejects(() => saveOrderDraftTransaction(f.tx, { ...data, version: saved.version, command: "submit", items: [{ ...data.items[0], manualMissingQuantity: 6 }] }, "user"), /kaydedin/);
+  const submitted = await runDraftListTransaction(f.tx, { id, version: saved.version, command: "submit" }, "user");
+  assert.equal(submitted.status, "SUBMITTED");
+  assert.equal((f.get().lines[0] as { manualMissingQuantity: number }).manualMissingQuantity, 5);
+});
 test("draft save, edit and warehouse submission reuse one order without inventory writes", async () => {
   const f = fixture();
   const created = await saveOrderDraftTransaction(f.tx, input, "user");

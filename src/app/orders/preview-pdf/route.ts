@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const bytes=await orderPreviewPdf({
       customer:branch?.branchName??group!.companyName,address:[address.address,address.district,address.city].filter(Boolean).join(", "),warehouse:warehouse.name,
       deliveryDate:delivery?new Intl.DateTimeFormat("tr-TR",{dateStyle:"short",timeZone:"Europe/Istanbul"}).format(delivery):undefined,notes:input.notes,currency,
-      items:input.items.map(item=>{const product=products.find(p=>p.id===item.productId)!;return{name:product.name,sku:product.sku,unit:product.unit,quantity:item.quantity,unitPrice:product.salePrice,vatRate:product.vatRate,manualShortShipment:item.manualShortShipment};}),
+      items:input.items.map(item=>{const product=products.find(p=>p.id===item.productId)!;return{name:product.name,sku:product.sku,unit:product.unit,quantity:item.quantity,unitPrice:product.salePrice,vatRate:product.vatRate,manualShortShipment:item.manualShortShipment,manualMissingQuantity:item.manualMissingQuantity};}),
     });
     const filename=orderPdfFilename(branch?.branchName??group!.companyName);
     return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":`attachment; filename="${filename}"`,"X-Iceberry-Pdf-Filename":filename,"Cache-Control":"private, no-store"}});

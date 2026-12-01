@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shortageLineSchema } from "../order-shortage";
 
 const optionalMoney = z.preprocess((value) => {
   if (value === null || value === undefined || value === "") return 0;
@@ -12,11 +13,7 @@ export const orderSchema = z.object({
   requestedDeliveryDate: z.string().optional(),
   invoicePreference: z.enum(["CREATE_PARASUT_INVOICE", "CREATE_LATER", "NOT_REQUIRED"]).default("CREATE_LATER"),
   notes: z.string().max(1000, "Not en fazla 1000 karakter olabilir.").optional(),
-  items: z.array(z.object({
-    productId: z.string().min(1),
-    quantity: z.number().positive("Miktar sıfırdan büyük olmalıdır."),
-    manualShortShipment: z.boolean().default(false),
-  })).min(1, "Sepetiniz boş."),
+  items: z.array(shortageLineSchema).min(1, "Sepetiniz boş."),
 }).refine((data) => Boolean(data.branchId || data.franchiseeId), "Şube veya şube grubu seçmelisiniz.")
   .refine((data) => new Set(data.items.map((item) => item.productId)).size === data.items.length, "Aynı ürün tek satırda bulunmalıdır.");
 

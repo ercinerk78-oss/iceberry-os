@@ -2,11 +2,12 @@ import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { plannedShipmentQuantity } from "./order-shortage";
 
 export type OrderPreviewPdfInput = {
   customer: string; address: string; warehouse: string; deliveryDate?: string; notes?: string;
   currency: string;
-  items: { name: string; sku: string; quantity: number; unit: string; unitPrice: number; vatRate: number; manualShortShipment: boolean }[];
+  items: { name: string; sku: string; quantity: number; unit: string; unitPrice: number; vatRate: number; manualShortShipment: boolean; manualMissingQuantity?: number }[];
 };
 
 export const ORDER_PDF_COLUMNS = [
@@ -95,7 +96,8 @@ export async function orderPreviewPdf(input: OrderPreviewPdfInput) {
   }
   tableHeader();
   for(const item of amounts.lines) {
-    const values=[item.name+(item.manualShortShipment ? " — EKSİK SEVK / TEDARİK BEKLİYOR" : ""),number(item.quantity),item.unit,money(item.unitPrice),money(item.total)];
+    const shortage = item.manualShortShipment ? ` — EKSİK SEVK: ${item.manualMissingQuantity == null ? "Belirtilmedi" : number(item.manualMissingQuantity)} ${item.unit} · Sevke planlanan: ${item.manualMissingQuantity == null ? "Belirtilmedi" : number(plannedShipmentQuantity(item.quantity, item.manualMissingQuantity)!)} ${item.unit}` : "";
+    const values=[item.name+shortage,number(item.quantity),item.unit,money(item.unitPrice),money(item.total)];
     const columns=values.map((value,i)=>wrap(value,regular,8.5,widths[i]-10));
     let offset=0;
     const count=Math.max(...columns.map(column=>column.length));

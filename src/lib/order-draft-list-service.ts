@@ -17,7 +17,7 @@ export async function runDraftListTransaction(tx: Prisma.TransactionClient, raw:
     return saveOrderDraftTransaction(tx, draftRequestSchema.parse({ id: saved.id, version: input.version, command: "submit", warehouseId: saved.warehouseId,
       branchId: saved.branchId || undefined, franchiseeId: saved.franchiseeId || undefined,
       notes: saved.notes || undefined, requestedDeliveryDate: saved.requestedDeliveryDate?.toISOString().slice(0, 10), invoicePreference: saved.invoicePreference,
-      items: saved.items.map(item => ({ productId: item.productId, quantity: item.quantity, manualShortShipment: item.manualShortShipment })),
+      items: saved.items.map(item => ({ productId: item.productId, quantity: item.quantity, manualShortShipment: item.manualShortShipment, ...(item.manualMissingQuantity != null ? { manualMissingQuantity: item.manualMissingQuantity } : {}) })),
     }), userId);
   }
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`order-draft:${input.id}`}))`;

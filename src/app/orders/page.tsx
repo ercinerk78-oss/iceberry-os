@@ -20,7 +20,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const draftId = params.new ? randomUUID() : params.draft || randomUUID();
   const selectedDraft = await prisma.franchiseOrder.findUnique({ where: { id: draftId }, select: {
     id: true, orderNumber: true, draftVersion: true, status: true, warehouseDraftStage: true, warehouseId: true, franchiseeId: true, branchId: true, invoicePreference: true, notes: true, requestedDeliveryDate: true, updatedAt: true,
-    items: { select: { productId: true, quantity: true, manualShortShipment: true } },
+    items: { select: { productId: true, quantity: true, manualShortShipment: true, manualMissingQuantity: true } },
   } });
   const [warehouse, owners, standaloneBranches, products] = await Promise.all([
     prisma.warehouse.findFirst({
@@ -70,6 +70,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   if (selectedDraft) {
     initialValues.cart = Object.fromEntries(selectedDraft.items.map(item => [item.productId, item.quantity]));
     initialValues.shortages = Object.fromEntries(selectedDraft.items.map(item => [item.productId, item.manualShortShipment]));
+    initialValues.shortageQuantities = Object.fromEntries(selectedDraft.items.filter(item => item.manualMissingQuantity != null).map(item => [item.productId, item.manualMissingQuantity!]));
     initialValues.baseMode = Object.fromEntries(selectedDraft.items.map(item => {
       const factor = products.find(product => product.id === item.productId)?.units[0]?.conversionFactor ?? 1;
       return [item.productId, Math.abs(item.quantity / factor - Math.round(item.quantity / factor)) > 1e-8];

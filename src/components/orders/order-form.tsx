@@ -17,6 +17,8 @@ import { changeOrderQuantity, salesUnitFactor, toBaseQuantity } from "@/lib/orde
 import { orderPdfDownloadFilename } from "@/lib/order-pdf-filename";
 import { ProductSearchResult } from "@/components/orders/product-search-result";
 import { orderSelectionQuantity } from "@/lib/order-selection-feedback";
+import { ShortageQuantityField } from "./shortage-quantity-field";
+import { plannedShipmentQuantity } from "@/lib/order-shortage";
 
 type Product = {
   id: string;
@@ -67,7 +69,17 @@ export function OrderForm({
   useDraftListEditing(draftId, !draft.ready || pending || pdfPending || draft.busy || draft.unsaved || draft.blocked || draft.reviewingRecovery);
   const { shortages, cart, baseMode } = values;
   const edit = (update: (previous: DraftValues) => DraftValues) => { setNotice(""); draft.change(update); };
-  const setShortages = (update: (previous: Record<string, boolean>) => Record<string, boolean>) => edit(previous => ({ ...previous, shortages: update(previous.shortages) }));
+  const setShortage = (product: Product, checked: boolean) => edit(previous => {
+    const quantities = { ...previous.shortageQuantities };
+    if (!checked) delete quantities[product.id];
+    return { ...previous, shortages: { ...previous.shortages, [product.id]: checked }, shortageQuantities: quantities };
+  });
+  const setMissingQuantity = (id: string, value?: number) => edit(previous => {
+    const quantities = { ...previous.shortageQuantities };
+    if (value === undefined) delete quantities[id];
+    else if (Number.isFinite(value)) quantities[id] = value;
+    return { ...previous, shortageQuantities: quantities };
+  });
   const setBaseMode = (update: (previous: Record<string, boolean>) => Record<string, boolean>) => edit(previous => ({ ...previous, baseMode: update(previous.baseMode) }));
   const branches = useMemo(() => mergeOrderBranches(owners, standaloneBranches), [owners, standaloneBranches]);
   const hasBranch = branches.some(branch => branch.id === values.branchId);
@@ -101,7 +113,7 @@ export function OrderForm({
         body:JSON.stringify({
           warehouseId,franchiseeId:values.franchiseeId||undefined,branchId:values.branchId||undefined,
           requestedDeliveryDate:values.requestedDeliveryDate||undefined,notes:values.notes||undefined,
-          items:items.map(item=>({productId:item.id,quantity:item.quantity,manualShortShipment:shortages[item.id]??false})),
+          items:items.map(item=>({productId:item.id,quantity:item.quantity,manualShortShipment:shortages[item.id]??false, ...(shortages[item.id] && values.shortageQuantities?.[item.id] !== undefined ? { manualMissingQuantity: values.shortageQuantities[item.id] } : {})})),
         }),
       });
       if(!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
@@ -156,9 +168,10 @@ export function OrderForm({
         </label>
         <div className="divide-y rounded-lg border bg-white">
           {found.map(product => <ProductSearchResult key={product.id} product={product} quantity={cart[product.id] ?? 0}
+            missingQuantity={values.shortageQuantities?.[product.id]} onMissingQuantityChange={value => setMissingQuantity(product.id, value)}
             shortage={shortages[product.id] ?? false} recentlyAdded={lastAdded?.id === product.id}
             onAdd={() => addProduct(product)} onShortageChange={checked => {
-              setShortages(current => ({ ...current, [product.id]: checked }));
+              setShortage(product, checked);
               if (checked && !(cart[product.id] > 0)) addProduct(product);
             }} />)}
           {query.trim() && !found.length ? <p className="p-3 text-sm">Ürün bulunamadı.</p> : null}
@@ -180,10 +193,11 @@ export function OrderForm({
                 <span className="text-sm">{baseMode[product.id] || salesUnitFactor(product.salesUnitFactor) === 1 ? product.unit : "koli / paket"}</span>
                 <Button type="button" variant="outline" title="Miktarı artır" aria-label={`${product.name} miktarını artır`} onClick={() => setQuantity(product.id, changeOrderQuantity(product.quantity, baseMode[product.id] ? 1 : salesUnitFactor(product.salesUnitFactor)))}><Plus className="size-4" /></Button>
                 <Button type="button" variant="outline" title="Ürünü çıkar" aria-label={`${product.name} çıkar`} onClick={() => setQuantity(product.id, 0)}><Trash2 className="size-4" /></Button>
-                <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={shortages[product.id] ?? false} onChange={(event) => setShortages((current) => ({ ...current, [product.id]: event.target.checked }))} />Eksik Sevk</label>
+                <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={shortages[product.id] ?? false} onChange={(event) => setShortage(product, event.target.checked)} />Eksik Sevk</label>
+                {shortages[product.id] ? <ShortageQuantityField name={product.name} unit={product.unit} quantity={product.quantity} value={values.shortageQuantities?.[product.id]} onChange={value => setMissingQuantity(product.id, value)} /> : null}
               </div>
               <p className="mt-2 text-sm">Toplam: {product.quantity.toLocaleString("tr-TR", { maximumFractionDigits: 9 })} {product.unit} · {money(product.quantity * product.salePrice, product.currency)} (KDV hariç)</p>
-              {shortages[product.id] ? <p className="mt-2 text-sm font-bold">Eksik sevk bildirimi — sevk ve fatura miktarı kontrol edilmeli</p> : null}
+              {shortages[product.id] ? <p className="mt-2 text-sm font-bold">Sipariş: {product.quantity} {product.unit} · Eksik: {values.shortageQuantities?.[product.id] ?? "Belirtilmedi"} {product.unit} · Sevke planlanan: {plannedShipmentQuantity(product.quantity, values.shortageQuantities?.[product.id]) ?? "Belirtilmedi"} {product.unit}</p> : null}
             </div>
           ))}
           {!items.length ? <p className="p-4 text-sm">Siparişte ürün yok.</p> : null}

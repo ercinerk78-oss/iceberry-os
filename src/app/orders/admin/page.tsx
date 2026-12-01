@@ -31,7 +31,7 @@ export default async function AdminOrders({
       createdAt: true,
       franchisee: { select: { companyName: true } },
       branch: { select: { branchName: true } },
-      items: { select: { quantity: true, productName: true, manualShortShipment: true } },
+      items: { select: { quantity: true, productName: true, unit: true, manualShortShipment: true, manualMissingQuantity: true } },
     },
     orderBy: { createdAt: "desc" },
   });

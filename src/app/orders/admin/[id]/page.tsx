@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { backorderReasonLabel, backorderStatusLabel } from "@/lib/backorders";
 import { prisma } from "@/lib/prisma";
+import { plannedShipmentQuantity } from "@/lib/order-shortage";
 import { dateTime, money, ORDER_STATUSES, warehouseLabel } from "@/lib/warehouse";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +34,12 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
           id: true,
           productName: true,
           manualShortShipment: true,
+          manualMissingQuantity: true,
           sku: true,
           quantity: true,
           unit: true,
           lineTotal: true,
+          shippedQuantity: true,
         },
       },
       activities: {
@@ -101,9 +104,10 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
                 <div key={item.id} className={`flex flex-wrap justify-between gap-3 rounded-lg border p-3 ${item.manualShortShipment ? "border-rose-500 bg-rose-50 text-rose-800" : ""}`}>
                   <div>
                     <b>{item.productName}</b>
+                    {item.manualShortShipment ? <p className="text-sm font-bold">Sipariş: {item.quantity} {item.unit} · Bildirilen eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit} · Sevke planlanan: {plannedShipmentQuantity(item.quantity, item.manualMissingQuantity) ?? "Belirtilmedi"} {item.unit}</p> : null}
+                    <p className="text-sm">Fiilî sevk: {item.shippedQuantity} {item.unit}</p>
                     <p className="text-xs text-[#65705f]">
                       {item.sku} · {item.quantity} {item.unit}
-                    {item.manualShortShipment ? <p className="text-sm font-bold">Eksik Sevk — fatura ve sevk miktarını kontrol edin</p> : null}
                     </p>
                   </div>
                   <span>{money(item.lineTotal, order.currency)}</span>

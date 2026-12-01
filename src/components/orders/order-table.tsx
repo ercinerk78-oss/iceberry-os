@@ -15,7 +15,7 @@ type Row = {
   createdAt: Date;
   franchisee: { companyName: string } | null;
   branch: { branchName: string } | null;
-  items: { quantity: number; productName?: string; manualShortShipment?: boolean }[];
+  items: { quantity: number; productName?: string; unit?: string; manualShortShipment?: boolean; manualMissingQuantity?: number | null }[];
 };
 
 export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: boolean }) {
@@ -47,7 +47,7 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
                 {order.items.length} / {order.items.reduce((total, item) => total + item.quantity, 0)} ürün
                 {order.items.filter((item) => item.manualShortShipment).map((item,index) => (
                   <p key={index} className="mt-1 max-w-64 text-sm font-semibold text-rose-700">
-                    Eksik Sevk / Tedarik Bekliyor: {item.productName ?? "Ürün"} · {item.quantity}
+                    {item.productName ?? "Ürün"} · Sipariş: {item.quantity} · Eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit ?? ""}
                   </p>
                 ))}
               </td>

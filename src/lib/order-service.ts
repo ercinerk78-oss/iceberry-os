@@ -76,6 +76,7 @@ export async function createOrder(input: Input) {
       return {
         productId: product.id,
         manualShortShipment: item.manualShortShipment,
+        manualMissingQuantity: item.manualShortShipment ? item.manualMissingQuantity ?? null : null,
         productName: product.name,
         sku: product.sku,
         unit: product.unit,
