@@ -42,7 +42,7 @@ test("unverified absence of deliveries is not silently zero; ongoing periods are
 test("loader scopes every source and reads gross totals without writing alerts or stock", async () => {
   let calls = 0;
   const tx = {
-    branch: { findMany: async ({ where }: { where: Prisma.BranchWhereInput }) => { assert.deepEqual(where.id, { in: ["b"] }); calls++; return [branch]; } },
+    branch: { findMany: async ({ where }: { where: Prisma.BranchWhereInput }) => { assert.deepEqual(where.id, { in: ["b"] }); assert.ok(where.AND); calls++; return [branch, { id: "hotel", branchName: "Ambassador Plaza Hotel Şubesi", city: "Antalya" }]; } },
     branchRevenueRecord: { findMany: async ({ where }: { where: Prisma.BranchRevenueRecordWhereInput }) => { assert.deepEqual(where.branchId, { in: ["b"] }); assert.deepEqual(where.status, { in: ["DRAFT", "SUBMITTED", "APPROVED", "LOCKED"] }); assert.deepEqual(where.month, { in: [9, 10] }); calls++; return revenues.map(row => ({ ...row, branchId: "b" })); } },
     franchiseOrder: { findMany: async ({ where }: { where: Prisma.FranchiseOrderWhereInput }) => {
       assert.deepEqual((where.OR as Prisma.FranchiseOrderWhereInput[])[0].branchId, { in: ["b"] }); assert.equal(where.orderType, "FRANCHISE_SALE"); calls++;
@@ -57,6 +57,7 @@ test("loader scopes every source and reads gross totals without writing alerts o
   } as unknown as Prisma.TransactionClient;
   const result = await loadSupplyComplianceReport(tx, "2026-09", ["b"], "", new Date("2026-12-01T09:00:00Z"));
   assert.equal(result.rows[0].actualRatio, "27.00");
+  assert.equal(result.rows.length, 1);
   assert.equal(calls, 5);
 });
 

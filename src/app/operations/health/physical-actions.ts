@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { healthPreviewScope } from "@/lib/operations/health-v4-access";
 import { HealthAuditError, physicalHealthSchema, validatePhysicalReport } from "@/lib/operations/health-v4-physical";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
 export async function physicalHealthAction(_state: { message: string }, form: FormData) {
   const user = await requirePermission("operations");
@@ -14,6 +15,8 @@ export async function physicalHealthAction(_state: { message: string }, form: Fo
     const scope = healthPreviewScope(user.role, assignments.map(row => row.branchId));
     if (scope && !scope.includes(branchId)) throw new HealthAuditError("Bu şubeyi düzenleme yetkiniz yok.");
     await prisma.$transaction(async tx => {
+      const branch = await tx.branch.findFirst({ where: evaluationBranchWhere({ id: branchId, archivedAt: null }), select: { branchName: true, concept: true, conceptType: true } });
+      if (!branch || isEvaluationExcludedHotel(branch)) throw new HealthAuditError("Şube bulunamadı veya otel olduğu için değerlendirme dışındadır.");
       if (form.get("intent") === "approve") {
         if (!["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(user.role)) throw new HealthAuditError("Denetim onayı için merkez yönetici yetkisi gerekir.");
         const id = String(form.get("auditId") ?? "");

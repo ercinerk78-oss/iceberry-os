@@ -13,6 +13,11 @@ test("prelaunch trials load real branch only without querying future finance or 
   assert.equal(row.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.expectedRatio, 27);
 });
 
+test("hotel cannot enter health calculation through a direct branch id", async () => {
+  const tx = { branch: { findFirst: async () => ({ id: "hotel", branchName: "TUI BLUE Palm Garden Şubesi", openingDate: null, concept: "CAFE", conceptType: "CAFE" }) } } as unknown as Prisma.TransactionClient;
+  await assert.rejects(() => loadHealthV4Preview(tx, "hotel", "2027-01", null, new Date("2026-12-01")), /değerlendirme dışındadır/);
+});
+
 test("preview rereads approved OS data, preserves source IDs and never writes a score or financial record", async () => {
   let grossRevenue = 720000;
   const branchId = "branch";

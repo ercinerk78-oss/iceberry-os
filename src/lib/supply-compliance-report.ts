@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { confirmedCentralPurchases } from "./operations/health-v4-supply";
 import { HEALTH_SUPPLY_TARGET } from "./operations/health-v4";
 import { VISIBLE_REVENUE_STATUSES, isFinalRevenueStatus } from "./branch-revenue";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "./branch-evaluation-eligibility";
 
 export function compliancePeriod(value: string, now = new Date()) {
   if (!/^20\d{2}-(01|03|05|07|09|11)$/.test(value)) throw new Error("Geçerli bir iki aylık dönem seçin.");
@@ -56,7 +57,7 @@ export function buildComplianceRow(branch: { id: string; branchName: string; cit
 
 export async function loadSupplyComplianceReport(tx: Prisma.TransactionClient, value: string, branchIds: string[] | null, query: string, now = new Date()) {
   const period = compliancePeriod(value, now);
-  const branches = await tx.branch.findMany({ where: { archivedAt: null, ...(branchIds ? { id: { in: branchIds } } : {}), ...(query ? { OR: [{ branchName: { contains: query, mode: "insensitive" } }, { city: { contains: query, mode: "insensitive" } }] } : {}) }, select: { id: true, branchName: true, city: true, franchiseeId: true }, orderBy: { branchName: "asc" } });
+  const branches = (await tx.branch.findMany({ where: evaluationBranchWhere({ archivedAt: null, ...(branchIds ? { id: { in: branchIds } } : {}), ...(query ? { OR: [{ branchName: { contains: query, mode: "insensitive" } }, { city: { contains: query, mode: "insensitive" } }] } : {}) }), select: { id: true, branchName: true, city: true, franchiseeId: true, concept: true, conceptType: true }, orderBy: { branchName: "asc" } })).filter(branch => !isEvaluationExcludedHotel(branch));
   const ids = branches.map(row => row.id);
   const groupIds = [...new Set(branches.map(row => row.franchiseeId).filter((id): id is string => !!id))];
   const orderScope = { orderType: "FRANCHISE_SALE", OR: [{ branchId: { in: ids } }, { branchId: null, franchiseeId: { in: groupIds } }] };

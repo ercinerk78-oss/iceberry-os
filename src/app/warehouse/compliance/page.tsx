@@ -12,6 +12,7 @@ import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { loadSupplyComplianceReport } from "@/lib/supply-compliance-report";
 import { SupplyComplianceReport, complianceStatusLabels } from "@/components/warehouse/supply-compliance-report";
 import { Button } from "@/components/ui/button";
+import { evaluationBranchWhere } from "@/lib/branch-evaluation-eligibility";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export default async function SupplyCompliancePage({ searchParams }: { searchPar
   }
   const alerts = await emptyOnMissingSchema(
     prisma.supplyComplianceAlert.findMany({
-      where: ids ? { branchId: { in: ids } } : {},
+      where: { branch: evaluationBranchWhere(ids ? { id: { in: ids } } : {}) },
       include: {
         branch: { select: { branchName: true, city: true } },
         warehouse: { select: { name: true } },

@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { BranchHealthScoreService } from "@/lib/operations/health-score-service";
 import { healthPreviewScope } from "@/lib/operations/health-v4-access";
 import { HEALTH_CRITERIA, HEALTH_DATA_LABELS, HEALTH_V4_VERSION } from "@/lib/operations/health-v4";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
 export const dynamic = "force-dynamic";
 type Params = { branchId?: string; month?: string; expectedRatio?: string };
@@ -33,7 +34,7 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   const current = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit" }).format(new Date());
   const [currentYear, currentMonth] = current.split("-").map(Number);
   const month = params.month ?? (currentYear < 2027 ? "2027-01" : `${currentYear}-${String(currentMonth % 2 ? currentMonth : currentMonth - 1).padStart(2, "0")}`);
-  const branches = await prisma.branch.findMany({ where: { archivedAt: null, ...(scope ? { id: { in: scope } } : {}) }, select: { id: true, branchName: true }, orderBy: { branchName: "asc" } });
+  const branches = (await prisma.branch.findMany({ where: evaluationBranchWhere({ archivedAt: null, ...(scope ? { id: { in: scope } } : {}) }), select: { id: true, branchName: true }, orderBy: { branchName: "asc" } })).filter(branch => !isEvaluationExcludedHotel(branch));
   const branchId = params.branchId ?? branches[0]?.id;
   const ratio = null;
   let error: string | null = branchId && !branches.some(branch => branch.id === branchId) ? "Seçilen şubeye erişiminiz yok." : null;

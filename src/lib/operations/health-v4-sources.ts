@@ -1,12 +1,14 @@
 import { Prisma } from "@prisma/client";
 import { healthCodes, healthPeriod, healthResult, HEALTH_ROYALTY_STATUSES, HEALTH_SUPPLY_TARGET, portalHealth, bimonthlyRevenueHealth, royaltyHealth, summarizeHealth, supplyHealth, DAY_MS } from "./health-v4";
 import { confirmedCentralPurchases } from "./health-v4-supply";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "../branch-evaluation-eligibility";
 
 export async function loadHealthV4Preview(tx: Prisma.TransactionClient, branchId: string, evaluationMonth: string, _expectedRatio: number | null = null, now = new Date()) {
   void _expectedRatio; // Legacy preview argument cannot override the approved 27% policy.
   const period = healthPeriod(evaluationMonth, now, true);
-  const branch = await tx.branch.findFirst({ where: { id: branchId, archivedAt: null }, select: { id: true, branchName: true, openingDate: true, concept: true, conceptType: true } });
+  const branch = await tx.branch.findFirst({ where: evaluationBranchWhere({ id: branchId, archivedAt: null }), select: { id: true, branchName: true, openingDate: true, concept: true, conceptType: true } });
   if (!branch) throw new Error("Şube bulunamadı.");
+  if (isEvaluationExcludedHotel(branch)) throw new Error("Otel şubeleri değerlendirme dışındadır.");
   const window = { start: period.start, end: period.activityEnd, activityStart: branch.openingDate && branch.openingDate > period.start ? branch.openingDate : period.start, activeDays: branch.openingDate ? Math.max(0, Math.floor((period.activityEnd.getTime() - branch.openingDate.getTime()) / DAY_MS)) : null };
   if (period.trial) {
     const results = healthCodes.map(code => healthResult(code, "WAITING_DATA", "Dönem başlamadı; deneme verisi girilebilir. Resmî hesaplama yapılmaz.", null, code === "SUPPLY" ? { expectedRatio: HEALTH_SUPPLY_TARGET, taxBasis: "VAT_INCLUDED", testMode: true } : {}));

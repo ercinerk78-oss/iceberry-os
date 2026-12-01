@@ -3,6 +3,7 @@ import { AlertTriangle, ClipboardList, ShieldCheck, TrendingUp } from "lucide-re
 
 import { approveAudit, publishAuditTemplate, recalculateBranchHealth, startAuditAssignment, submitAudit } from "@/app/operations/actions";
 import { AppShell } from "@/components/app-shell";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 import { OperationForms, QuickAuditAnswerForm } from "@/components/operations/operation-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,7 +73,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     }),
     prisma.auditFinding.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["CLOSED", "VERIFIED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { createdAt: "desc" }, take: 15 }),
     prisma.correctiveAction.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { dueAt: "asc" }, take: 15 }),
-    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: scopedBranchWhere, evaluationMonth: null }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" }, take: 300 }),
+    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: evaluationBranchWhere(scopedBranchWhere), evaluationMonth: null }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" }, take: 300 }),
     prisma.correctiveAction.count({ where: { branch: scopedBranchWhere, dueAt: { lt: now }, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } } }),
   ]);
   const publishedTemplates = templates.filter((template) => template.status === "PUBLISHED");
@@ -132,9 +133,9 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
 
         {currentView === "health" ? (
           <HealthScoresSection
-            scores={latestHealthScores}
+            scores={latestHealthScores.filter(score => !isEvaluationExcludedHotel(score.branch))}
             canManage={canManage}
-            fallbackBranchId={branches[0]?.id}
+            fallbackBranchId={branches.find(branch => !isEvaluationExcludedHotel(branch))?.id}
           />
         ) : canManage ? (
           <>

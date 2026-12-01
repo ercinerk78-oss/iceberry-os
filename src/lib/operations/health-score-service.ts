@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { loadHealthV4Preview } from "@/lib/operations/health-v4-sources";
 import { loadMonthlyHealthDraft } from "@/lib/operations/health-v4-draft";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
 export class BranchHealthScoreService {
   async monthlyDraftPreview(branchId: string, evaluationMonth: string, expectedRatio: number | null = null) {
@@ -13,6 +14,8 @@ export class BranchHealthScoreService {
   }
 
   async calculate(branchId: string) {
+    const branch = await prisma.branch.findFirst({ where: evaluationBranchWhere({ id: branchId, archivedAt: null }), select: { branchName: true, concept: true, conceptType: true } });
+    if (!branch || isEvaluationExcludedHotel(branch)) throw new Error("Şube bulunamadı veya otel olduğu için değerlendirme dışındadır.");
     const [previous, lastAudit, recentScoredVisits, openFindings, overdueTasks, revenueMissing, supplyAlerts] = await Promise.all([
       prisma.branchHealthScoreSnapshot.findFirst({ where: { branchId, evaluationMonth: null }, orderBy: { calculatedAt: "desc" } }),
       prisma.audit.findFirst({ where: { branchId, status: { in: ["COMPLETED", "REVIEW_REQUIRED", "SUBMITTED"] } }, orderBy: { createdAt: "desc" } }),
