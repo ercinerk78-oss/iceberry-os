@@ -7,6 +7,11 @@ import { Card } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { emptyOnMissingSchema } from "@/lib/supply-chain-data";
 import { dateTime } from "@/lib/warehouse";
+import { requirePermission } from "@/lib/auth";
+import { hasPermissionWithOverrides } from "@/lib/permissions";
+import { loadSupplyComplianceReport } from "@/lib/supply-compliance-report";
+import { SupplyComplianceReport, complianceStatusLabels } from "@/components/warehouse/supply-compliance-report";
+import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +29,30 @@ const severityLabels: Record<string, string> = {
   CRITICAL: "Kritik",
 };
 
-export default async function SupplyCompliancePage() {
+export default async function SupplyCompliancePage({ searchParams }: { searchParams: Promise<{ period?: string; q?: string; status?: string }> }) {
+  const user = await requirePermission("warehouse");
+  const params = await searchParams;
+  const now = new Date();
+  const [year, month] = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit" }).format(now).split("-").map(Number);
+  const last = new Date(Date.UTC(year, (month % 2 ? month : month - 1) - 3, 1));
+  const period = params.period ?? `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, "0")}`;
+  const query = (params.q ?? "").trim().slice(0, 120);
+  const scoped = ["FRANCHISE_MANAGER", "BRANCH_OWNER", "BRANCH_MANAGER"].includes(user.role);
+  const ids = scoped ? (await prisma.branchUser.findMany({ where: { userId: user.id }, select: { branchId: true } })).map(row => row.branchId) : null;
+  const canReadRevenue = hasPermissionWithOverrides(user.role, "branch_revenue", user.permissions);
+  let report: Awaited<ReturnType<typeof loadSupplyComplianceReport>> | null = null;
+  let reportError = "";
+  if (canReadRevenue) {
+    try {
+      report = await prisma.$transaction(tx => loadSupplyComplianceReport(tx, period, ids, query, now), { isolationLevel: "RepeatableRead", timeout: 60_000 });
+    } catch (error) {
+      console.error("SUPPLY_COMPLIANCE_REPORT_FAILED", { error: error instanceof Error ? error.name : "Unknown" });
+      reportError = "Karşılaştırma hazırlanamadı. Dönemi ve veri bağlantısını kontrol edin.";
+    }
+  }
   const alerts = await emptyOnMissingSchema(
     prisma.supplyComplianceAlert.findMany({
+      where: ids ? { branchId: { in: ids } } : {},
       include: {
         branch: { select: { branchName: true, city: true } },
         warehouse: { select: { name: true } },
@@ -50,6 +76,19 @@ export default async function SupplyCompliancePage() {
       title="Tedarik Uyumsuzlukları"
     >
       <div className="space-y-5">
+        {canReadRevenue ? <>
+          <form className="flex flex-wrap items-end gap-3 border-b pb-4">
+            <label className="text-sm font-semibold">İki aylık dönem<select name="period" defaultValue={period} className="mt-1 block h-10 rounded-lg border bg-white px-3">{Array.from({ length: Math.max(1, year - 2025 + 2) }, (_, index) => 2025 + index).flatMap(optionYear => ["Ocak–Şubat", "Mart–Nisan", "Mayıs–Haziran", "Temmuz–Ağustos", "Eylül–Ekim", "Kasım–Aralık"].map((label, index) => <option key={`${optionYear}-${index}`} value={`${optionYear}-${String(index * 2 + 1).padStart(2, "0")}`}>{label} {optionYear}</option>))}</select></label>
+            <label className="min-w-0 text-sm font-semibold">Şube veya şehir<input name="q" defaultValue={query} maxLength={120} className="mt-1 block h-10 w-full rounded-lg border px-3" /></label>
+            <label className="text-sm font-semibold">Karşılaştırma durumu<select name="status" defaultValue={params.status ?? ""} className="mt-1 block h-10 rounded-lg border bg-white px-3"><option value="">Tümü</option>{Object.entries(complianceStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            <Button>Karşılaştır</Button>
+          </form>
+          <p className="text-sm text-muted-foreground">KDV dahil merkez alımı / KDV dahil şube cirosu · Hedef %27 · Teslim edilen ürünler, tamamlanan iadeler düşülerek hesaplanır.</p>
+          {report && report.period.year < 2027 ? <p className="text-sm text-amber-900">Geçmiş dönem karşılaştırmasıdır; 2027 öncesi sağlık puanını değiştirmez.</p> : null}
+          {reportError ? <p role="alert" className="text-sm text-red-800">{reportError}</p> : null}
+          {report ? <SupplyComplianceReport rows={report.rows.filter(row => !params.status || row.status === params.status)} /> : null}
+        </> : <p className="text-sm text-muted-foreground">Şube ciro karşılaştırmasını görüntülemek için şube ciroları yetkisi gerekir.</p>}
+        <h2 className="text-lg font-semibold">Mevcut Tedarik Uyarıları</h2>
         <div className="grid gap-3 md:grid-cols-3">
           <Metric title="Açık Uyarı" value={open} icon={<ShieldAlert className="size-5" />} />
           <Metric title="Kritik" value={critical} icon={<AlertTriangle className="size-5" />} />
@@ -109,7 +148,7 @@ export default async function SupplyCompliancePage() {
                     <td className="px-4 py-4">{severityLabels[alert.severity] ?? alert.severity}</td>
                     <td className="px-4 py-4">
                       <Badge className={statusClasses[alert.status] ?? "bg-slate-100 text-slate-700"}>
-                        {alert.status}
+                        {{ OPEN: "Açık", ACKNOWLEDGED: "İnceleniyor", RESOLVED: "Çözüldü", DISMISSED: "Kapatıldı" }[alert.status] ?? "İnceleniyor"}
                       </Badge>
                     </td>
                     <td className="px-4 py-4">{dateTime(alert.createdAt)}</td>
