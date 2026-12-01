@@ -77,6 +77,7 @@ model Document {
   openingProjectId String?
   openingProject   OpeningProject?       @relation(fields: [openingProjectId], references: [id], onDelete: Restrict)
   revenueRecords   BranchRevenueRecord[]
+  healthAudit      BranchAudit?
 
   @@index([candidateId, documentType, uploadedAt])
   @@index([locationId])
@@ -1013,9 +1014,14 @@ model BranchAudit {
   approvedById  String?
   completedAt   DateTime?
   approvedAt    DateTime?
+  reportDocumentId String? @unique
+  healthAuditorName String?
+  healthCriticalViolation Boolean @default(false)
+  healthCriticalFoodSafetyOpen Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   branch        Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reportDocument Document? @relation(fields: [reportDocumentId], references: [id], onDelete: Restrict)
 
   @@index([branchId, auditDate])
   @@index([status, auditDate])
@@ -1376,7 +1382,20 @@ model CorrectiveAction {
 model BranchHealthScoreSnapshot {
   id               String   @id @default(cuid())
   branchId         String
-  score            Decimal  @db.Decimal(5, 2)
+  score            Decimal? @db.Decimal(5, 2)
+  evaluationMonth  String?
+  ruleSetVersion   String   @default("LEGACY")
+  status           String   @default("LEGACY")
+  revision         Int      @default(1)
+  manualInputs     Json?
+  criterionResults Json?
+  exclusionApprovals Json?
+  coverage         Decimal? @db.Decimal(5, 2)
+  riskLevel        String?
+  createdById      String?
+  approvedById     String?
+  approvedAt       DateTime?
+  updatedAt        DateTime @default(now()) @updatedAt
   previousScore    Decimal? @db.Decimal(5, 2)
   auditComponent   Decimal  @default(0) @db.Decimal(5, 2)
   visitComponent   Decimal? @db.Decimal(5, 2)
@@ -1397,6 +1416,8 @@ model BranchHealthScoreSnapshot {
 
   @@index([branchId, calculatedAt])
   @@index([score])
+  @@unique([branchId, evaluationMonth, revision])
+  @@index([evaluationMonth, status])
 }
 
 model BranchDevelopmentPlan {

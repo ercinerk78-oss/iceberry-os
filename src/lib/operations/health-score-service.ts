@@ -1,11 +1,20 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { loadHealthV4Preview } from "@/lib/operations/health-v4-sources";
+import { loadMonthlyHealthDraft } from "@/lib/operations/health-v4-draft";
 
 export class BranchHealthScoreService {
+  async monthlyDraftPreview(branchId: string, evaluationMonth: string, expectedRatio: number | null = null) {
+    return prisma.$transaction(tx => loadMonthlyHealthDraft(tx, branchId, evaluationMonth, expectedRatio), { isolationLevel: "RepeatableRead", timeout: 60_000 });
+  }
+  async previewMonthly(branchId: string, evaluationMonth: string, expectedRatio: number | null = null) {
+    return prisma.$transaction(tx => loadHealthV4Preview(tx, branchId, evaluationMonth, expectedRatio), { isolationLevel: "RepeatableRead", timeout: 60_000 });
+  }
+
   async calculate(branchId: string) {
     const [previous, lastAudit, recentScoredVisits, openFindings, overdueTasks, revenueMissing, supplyAlerts] = await Promise.all([
-      prisma.branchHealthScoreSnapshot.findFirst({ where: { branchId }, orderBy: { calculatedAt: "desc" } }),
+      prisma.branchHealthScoreSnapshot.findFirst({ where: { branchId, evaluationMonth: null }, orderBy: { calculatedAt: "desc" } }),
       prisma.audit.findFirst({ where: { branchId, status: { in: ["COMPLETED", "REVIEW_REQUIRED", "SUBMITTED"] } }, orderBy: { createdAt: "desc" } }),
       prisma.branchVisit.findMany({
         where: { branchId, status: "COMPLETED", visitScore: { not: null } },

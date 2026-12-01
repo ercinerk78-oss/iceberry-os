@@ -1,0 +1,37 @@
+"use client";
+
+import { useActionState } from "react";
+import { physicalHealthAction } from "@/app/operations/health/physical-actions";
+import { Button } from "@/components/ui/button";
+
+type AuditRow = { id: string; date: string; score: number | null; status: string; version: string; reportId: string | null; reportName: string };
+const fieldClass = "mt-1 block h-10 w-full rounded-md border bg-white px-3 text-sm";
+function ApproveAudit({ branchId, audit }: { branchId: string; audit: AuditRow }) {
+  const [state, action, pending] = useActionState(physicalHealthAction, { message: "" });
+  return <form action={action}>
+    <input type="hidden" name="branchId" value={branchId} /><input type="hidden" name="auditId" value={audit.id} /><input type="hidden" name="version" value={audit.version} /><input type="hidden" name="intent" value="approve" />
+    <Button disabled={pending} variant="outline">{pending ? "Onaylanıyor…" : "Raporu ve Puanı Onayla"}</Button>
+    {state.message ? <p role="status" className="mt-2 text-sm">{state.message}</p> : null}
+  </form>;
+}
+export function HealthPhysicalForm({ branchId, documents, audits, canApprove }: { branchId: string; documents: { id: string; originalFileName: string }[]; audits: AuditRow[]; canApprove: boolean }) {
+  const [state, action, pending] = useActionState(physicalHealthAction, { message: "" });
+  return <section className="space-y-4 border-t pt-5">
+    <h2 className="text-lg font-semibold">Fiziki Denetim Raporu</h2>
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="branchId" value={branchId} />
+      <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="min-w-0 text-sm">Denetim raporu<select name="reportDocumentId" required className={fieldClass} defaultValue=""><option value="" disabled>Rapor seçin</option>{documents.map(row => <option key={row.id} value={row.id}>{row.originalFileName}</option>)}</select></label>
+        <label className="text-sm">Denetim tarihi<input type="date" name="auditDate" required className={fieldClass} /></label>
+        <label className="text-sm">Denetçi<input name="auditor" required minLength={2} maxLength={150} className={fieldClass} /></label>
+        <label className="text-sm">Denetim puanı<input type="number" name="score" required min={0} max={100} step="0.01" className={fieldClass} /></label>
+        <label className="text-sm sm:col-span-2">Açıklama<textarea name="summary" maxLength={4000} className="mt-1 block min-h-20 w-full rounded-md border p-3" /></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="critical" />Kritik uygunsuzluk var</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="foodSafetyOpen" />Açık gıda güvenliği ihlali var</label>
+      </fieldset>
+      <Button disabled={pending || !documents.length}>{pending ? "Kaydediliyor…" : "Denetimi Onaya Hazırla"}</Button>
+      {state.message ? <p role="status" className="text-sm">{state.message}</p> : null}
+    </form>
+    <ul className="divide-y">{audits.map(audit => <li key={audit.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0 break-words text-sm"><p className="font-medium">{audit.reportId ? <a href={`/api/documents/${audit.reportId}`} target="_blank" rel="noopener noreferrer" className="underline">{audit.reportName}</a> : audit.reportName}</p><p>{new Date(audit.date).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })} · {audit.score ?? "Puan yok"} / 100 · {audit.status === "APPROVED" ? "Onaylandı" : audit.status === "DRAFT" ? "Onay bekliyor" : "İncelemede"}</p></div>{canApprove && audit.status === "DRAFT" ? <ApproveAudit branchId={branchId} audit={audit} /> : null}</li>)}</ul>
+  </section>;
+}

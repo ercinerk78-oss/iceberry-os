@@ -72,7 +72,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     }),
     prisma.auditFinding.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["CLOSED", "VERIFIED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { createdAt: "desc" }, take: 15 }),
     prisma.correctiveAction.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { dueAt: "asc" }, take: 15 }),
-    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: scopedBranchWhere }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" }, take: 300 }),
+    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: scopedBranchWhere, evaluationMonth: null }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" }, take: 300 }),
     prisma.correctiveAction.count({ where: { branch: scopedBranchWhere, dueAt: { lt: now }, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } } }),
   ]);
   const publishedTemplates = templates.filter((template) => template.status === "PUBLISHED");
@@ -116,6 +116,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   return (
     <AppShell activeHref="/operations" eyebrow="Denetim, gelişim ve sağlık puanı" title="Operasyon Denetimi">
       <div className="space-y-5">
+        {canManage ? <div className="flex justify-end"><Button asChild variant="outline"><Link href="/operations/health">Sağlık Puanı 4.0 · Test Önizleme</Link></Button></div> : null}
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {metrics.map((metric) => (
             <Card key={metric.title} className="shadow-none">

@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Prisma } from "@prisma/client";
+import { loadHealthV4Preview } from "./health-v4-sources";
+
+test("preview rereads approved OS data, preserves source IDs and never writes a score or financial record", async () => {
+  let grossRevenue = 720000;
+  const branchId = "branch";
+  const calls: string[] = [];
+  const tx = {
+    branch: { findFirst: async ({ where }: { where: { id: string } }) => {
+      assert.equal(where.id, branchId);
+      return { id: branchId, branchName: "Şube", openingDate: new Date("2025-01-01"), concept: "Cafe", conceptType: "CAFE" };
+    } },
+    branchRevenueRecord: { findMany: async ({ where }: { where: Prisma.BranchRevenueRecordWhereInput }) => {
+      assert.equal(where.branchId, branchId);
+      assert.deepEqual(where.status, { in: ["APPROVED", "LOCKED"] });
+      assert.ok(where.approvedAt);
+      assert.equal((where.approvedAt as Prisma.DateTimeFilter).lt?.toString(), new Date("2027-03-02T10:00:00+03:00").toString());
+      calls.push(where.year ? "monthly" : "supplyRevenue");
+      assert.deepEqual(where.month, { in: [1, 2] });
+      return [{ id: "revenue", month: 1, grossRevenue, targetRevenue: 800000, currency: "TRY" }, { id: "revenue2", month: 2, grossRevenue, targetRevenue: 800000, currency: "TRY" }];
+    } },
+    auditAssignment: { findMany: async ({ where }: { where: Prisma.AuditAssignmentWhereInput }) => {
+      assert.equal(where.branchId, branchId); assert.equal(where.auditType, "REMOTE_AUDIT");
+      assert.deepEqual(where.status, { not: "CANCELLED" });
+      assert.equal((where.dueAt as Prisma.DateTimeFilter).lt?.toString(), new Date("2027-03-01T00:00:00+03:00").toString());
+      assert.equal((where.dueAt as Prisma.DateTimeFilter).gte?.toString(), new Date("2027-01-01T00:00:00+03:00").toString());
+      calls.push("portal"); return [];
+    } },
+    royaltyAccrual: { findMany: async ({ where, include }: { where: Prisma.RoyaltyAccrualWhereInput; include: Prisma.RoyaltyAccrualInclude }) => {
+      assert.equal(where.branchId, branchId); assert.ok(where.approvedAt); assert.ok(include.paymentAllocations);
+      calls.push("royalty"); return [];
+    } },
+    shipment: { findMany: async ({ where, select }: { where: Prisma.ShipmentWhereInput; select: Prisma.ShipmentSelect }) => {
+      assert.equal(where.status, "DELIVERED"); assert.ok(where.deliveredAt);
+      assert.equal((where.order as Prisma.FranchiseOrderWhereInput).branchId, branchId);
+      assert.equal((where.order as Prisma.FranchiseOrderWhereInput).orderType, "FRANCHISE_SALE");
+      assert.ok(select.items);
+      calls.push("shipment"); return [{ id: "shipment", order: { currency: "TRY" }, items: [{ id: "line", deliveredQuantity: 1, shippedQuantity: 1, orderItem: { quantity: 1, lineTotal: 388800 } }] }];
+    } },
+    returnRequest: { findMany: async ({ where }: { where: Prisma.ReturnRequestWhereInput }) => {
+      assert.equal(where.status, "COMPLETED"); assert.ok(where.completedAt);
+      calls.push("returns"); return [];
+    } },
+  } as unknown as Prisma.TransactionClient;
+  const now = new Date("2027-03-02T10:00:00+03:00");
+  const first = await loadHealthV4Preview(tx, branchId, "2027-01", null, now);
+  assert.equal(first.results.find(result => result.code === "REVENUE")!.score, 90);
+  assert.deepEqual(first.results.find(result => result.code === "REVENUE")!.sourceRecordIds, ["revenue", "revenue2"]);
+  assert.equal(first.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.expectedRatio, 27);
+  assert.equal(first.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.taxBasis, "VAT_INCLUDED");
+  assert.equal(first.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.expectedAmount, "388800");
+  assert.equal(first.results.find(result => result.code === "SUPPLY")!.rawInputSnapshot.testScore, 100);
+  assert.equal(first.summary.rawScore, null); assert.equal(first.summary.finalizable, false);
+  assert.equal(first.results.length, 10);
+  grossRevenue = 800000;
+  const second = await loadHealthV4Preview(tx, branchId, "2027-01", null, now);
+  assert.equal(second.results.find(result => result.code === "REVENUE")!.score, 100);
+  assert.equal(first.results.find(result => result.code === "REVENUE")!.score, 90);
+  assert.equal(second.testMode, true);
+  assert.deepEqual(new Set(calls), new Set(["monthly", "portal", "royalty", "shipment", "returns"]));
+  // The fixture has no snapshot, task, notification, ledger or write methods.
+});
