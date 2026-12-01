@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { buildComplianceRow, compliancePeriod, loadSupplyComplianceReport } from "./supply-compliance-report";
 const period = compliancePeriod("2026-09", new Date("2026-12-01T09:00:00Z"));
 const branch = { id: "b", branchName: "Şube", city: "Antalya" };
-const revenues = [{ id: "r1", month: 9, grossRevenue: 400000, currency: "TRY" }, { id: "r2", month: 10, grossRevenue: 600000, currency: "TRY" }];
+const revenues = [{ id: "r1", month: 9, grossRevenue: 400000, currency: "TRY", status: "APPROVED" }, { id: "r2", month: 10, grossRevenue: 600000, currency: "TRY", status: "LOCKED" }];
 const deliveries = [{ id: "d", quantity: 5, orderedQuantity: 10, lineSubtotal: 540000, currency: "TRY" }];
 test("branch comparison uses actual partial delivery gross value and exactly 27 percent", () => {
   const row = buildComplianceRow(branch, revenues, deliveries, [], period);
@@ -43,16 +43,30 @@ test("loader scopes every source and reads gross totals without writing alerts o
   let calls = 0;
   const tx = {
     branch: { findMany: async ({ where }: { where: Prisma.BranchWhereInput }) => { assert.deepEqual(where.id, { in: ["b"] }); calls++; return [branch]; } },
-    branchRevenueRecord: { findMany: async ({ where }: { where: Prisma.BranchRevenueRecordWhereInput }) => { assert.deepEqual(where.branchId, { in: ["b"] }); assert.deepEqual(where.status, { in: ["APPROVED", "LOCKED"] }); assert.deepEqual(where.month, { in: [9, 10] }); calls++; return revenues.map(row => ({ ...row, branchId: "b" })); } },
-    shipment: { findMany: async ({ where, select }: { where: Prisma.ShipmentWhereInput; select: Prisma.ShipmentSelect }) => {
-      assert.equal(where.status, "DELIVERED"); assert.deepEqual((where.order as Prisma.FranchiseOrderWhereInput).branchId, { in: ["b"] });
-      assert.equal((where.deliveredAt as Prisma.DateTimeFilter).gte?.toString(), period.start.toString());
-      assert.ok(select.items); calls++;
-      return [{ id: "s", order: { branchId: "b", currency: "TRY" }, items: [{ id: "d", deliveredQuantity: 5, shippedQuantity: 5, orderItem: { quantity: 10, lineTotal: 540000 } }] }];
+    branchRevenueRecord: { findMany: async ({ where }: { where: Prisma.BranchRevenueRecordWhereInput }) => { assert.deepEqual(where.branchId, { in: ["b"] }); assert.deepEqual(where.status, { in: ["DRAFT", "SUBMITTED", "APPROVED", "LOCKED"] }); assert.deepEqual(where.month, { in: [9, 10] }); calls++; return revenues.map(row => ({ ...row, branchId: "b" })); } },
+    franchiseOrder: { findMany: async ({ where }: { where: Prisma.FranchiseOrderWhereInput }) => {
+      assert.deepEqual(where.branchId, { in: ["b"] }); assert.equal(where.orderType, "FRANCHISE_SALE"); calls++;
+      return [{ id: "order", branchId: "b", warehouseId: "w", currency: "TRY", items: [{ productId: "p", quantity: 10, lineTotal: 540000 }] }];
+    } },
+    stockMovement: { findMany: async ({ where }: { where: Prisma.StockMovementWhereInput }) => {
+      assert.equal(where.movementType, "SHIPMENT_OUT"); assert.equal(where.referenceType, "SHIPMENT"); assert.deepEqual(where.referenceId, { in: ["order"] });
+      assert.equal((where.occurredAt as Prisma.DateTimeFilter).gte?.toString(), period.start.toString()); calls++;
+      return [{ id: "d", referenceId: "order", warehouseId: "w", productId: "p", quantity: 5 }];
     } },
     returnRequest: { findMany: async ({ where }: { where: Prisma.ReturnRequestWhereInput }) => { assert.equal(where.status, "COMPLETED"); assert.deepEqual((where.order as Prisma.FranchiseOrderWhereInput).branchId, { in: ["b"] }); calls++; return []; } },
   } as unknown as Prisma.TransactionClient;
   const result = await loadSupplyComplianceReport(tx, "2026-09", ["b"], "", new Date("2026-12-01T09:00:00Z"));
   assert.equal(result.rows[0].actualRatio, "27.00");
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
+});
+
+test("entered draft revenues are visible but never produce a definitive violation", () => {
+  const row = buildComplianceRow(branch, revenues.map(item => ({ ...item, status: "DRAFT" })), [{ ...deliveries[0], quantity: 1 }], [], period);
+  assert.equal(row.grossRevenue, "1000000.00");
+  assert.equal(row.actualRatio, "5.40");
+  assert.equal(row.status, "PROVISIONAL");
+  const partial = buildComplianceRow(branch, revenues.slice(0, 1), deliveries, [], period);
+  assert.equal(partial.grossRevenue, "400000.00");
+  assert.equal(partial.actualRatio, null);
+  assert.equal(partial.expectedAmount, null);
 });

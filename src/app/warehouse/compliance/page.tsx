@@ -83,7 +83,7 @@ export default async function SupplyCompliancePage({ searchParams }: { searchPar
             <label className="text-sm font-semibold">Karşılaştırma durumu<select name="status" defaultValue={params.status ?? ""} className="mt-1 block h-10 rounded-lg border bg-white px-3"><option value="">Tümü</option>{Object.entries(complianceStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
             <Button>Karşılaştır</Button>
           </form>
-          <p className="text-sm text-muted-foreground">KDV dahil merkez alımı / KDV dahil şube cirosu · Hedef %27 · Teslim edilen ürünler, tamamlanan iadeler düşülerek hesaplanır.</p>
+          <p className="text-sm text-muted-foreground">KDV dahil merkez alımı / KDV dahil şube cirosu · Hedef %27 · Fiilî sevkiyat stok çıkışları, tamamlanan iadeler düşülerek hesaplanır.</p>
           {report && report.period.year < 2027 ? <p className="text-sm text-amber-900">Geçmiş dönem karşılaştırmasıdır; 2027 öncesi sağlık puanını değiştirmez.</p> : null}
           {reportError ? <p role="alert" className="text-sm text-red-800">{reportError}</p> : null}
           {report ? <SupplyComplianceReport rows={report.rows.filter(row => !params.status || row.status === params.status)} /> : null}

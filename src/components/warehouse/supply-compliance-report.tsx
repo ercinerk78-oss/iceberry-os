@@ -3,9 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import type { ComplianceRow } from "@/lib/supply-compliance-report";
 
 export const complianceStatusLabels: Record<ComplianceRow["status"], string> = {
-  SUFFICIENT: "Hedef karşılandı", BELOW_TARGET: "Hedef altında", MISSING_DATA: "Veri doğrulanmalı", IN_PROGRESS: "Dönem devam ediyor",
+  SUFFICIENT: "Hedef karşılandı", BELOW_TARGET: "Hedef altında", MISSING_DATA: "Veri doğrulanmalı", IN_PROGRESS: "Dönem devam ediyor", PROVISIONAL: "Ön değerlendirme",
 };
-const statusStyle = { SUFFICIENT: "bg-emerald-100 text-emerald-900", BELOW_TARGET: "bg-rose-100 text-rose-900", MISSING_DATA: "bg-amber-100 text-amber-900", IN_PROGRESS: "bg-gray-100 text-gray-800" };
+const statusStyle = { SUFFICIENT: "bg-emerald-100 text-emerald-900", BELOW_TARGET: "bg-rose-100 text-rose-900", MISSING_DATA: "bg-amber-100 text-amber-900", IN_PROGRESS: "bg-gray-100 text-gray-800", PROVISIONAL: "bg-cyan-100 text-cyan-900" };
 function amount(value: string | null, currency: string | null) {
   if (value === null || !currency) return "—";
   return `${Number(value).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
