@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DOCUMENT_TYPES, documentTypeLabel, formatFileSize } from "@/lib/documents";
 import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/auth";
 import { containsInsensitive } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ const DOCUMENT_LIST_LIMIT = 250;
 const get = (params: Params, key: string) => (typeof params[key] === "string" ? params[key] as string : "");
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  await requirePermission("documents");
   const params = await searchParams;
   const q = get(params, "q");
   const type = get(params, "type");

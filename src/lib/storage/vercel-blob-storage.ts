@@ -4,6 +4,7 @@ import path from "node:path";
 import { del, put } from "@vercel/blob";
 
 import type { StorageService, StoredFile } from "./types";
+import { validatedBlobUrl } from "./blob-url";
 
 export class VercelBlobStorageService implements StorageService {
   async save(file: File): Promise<StoredFile> {
@@ -21,7 +22,7 @@ export class VercelBlobStorageService implements StorageService {
   }
 
   async read(filePath: string): Promise<Buffer> {
-    const response = await fetch(filePath);
+    const response = await fetch(validatedBlobUrl(filePath), { redirect: "error", cache: "no-store" });
     if (!response.ok) throw new Error("Dosya okunamadı.");
     return Buffer.from(await response.arrayBuffer());
   }
