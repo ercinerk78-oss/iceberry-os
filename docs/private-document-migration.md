@@ -26,6 +26,8 @@ Location browser uploads select private access when `BLOB_PRIVATE_STORE_ID` is s
 
 ## Recovery
 
+The administrator page inventories every object in the legacy public store, including unreferenced and archived files. Migration batches copy at most three objects, verify bounded reads and SHA-256, verify anonymous denial, write a private recovery manifest, then compare-and-update references in a per-object database transaction. Audit entries record the manifest and source identifier. Reruns reuse verified deterministic private copies. Old public copies are retained; this tool has no delete operation.
+
 Before deleting originals, restore old references and old upload settings to roll back. After deletion, recovery requires an independent object backup; a Supabase database backup alone does not contain Blob bytes.
 
 ## Outstanding checks
