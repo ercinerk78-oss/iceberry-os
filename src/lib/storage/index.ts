@@ -3,7 +3,7 @@ import type { StorageService } from "./types";
 import { VercelBlobStorageService } from "./vercel-blob-storage";
 
 function createStorage(): StorageService {
-  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return new VercelBlobStorageService();
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID || process.env.BLOB_PRIVATE_STORE_ID) return new VercelBlobStorageService();
 
   if (process.env.VERCEL_ENV === "production") {
     return {

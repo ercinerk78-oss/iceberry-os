@@ -86,7 +86,7 @@ export function LocationForm({ location }: { location?: CandidateLocation }) {
   );
 }
 
-export function LocationDocumentUpload({ locationId }: { locationId: string }) {
+export function LocationDocumentUpload({ locationId, access = "public" }: { locationId: string; access?: "public" | "private" }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<LocationActionState>(initial);
   const [progress, setProgress] = useState(0);
@@ -121,7 +121,7 @@ export function LocationDocumentUpload({ locationId }: { locationId: string }) {
         for (const [index, file] of files.entries()) {
           const safeName = file.name.replace(/[^\w.\-]+/g, "-").toLowerCase();
           const blob = await upload(`locations/${locationId}/${Date.now()}-${safeName}`, file, {
-            access: "public",
+            access,
             handleUploadUrl: "/api/locations/upload",
             clientPayload: JSON.stringify({ locationId, documentType }),
             contentType: file.type,

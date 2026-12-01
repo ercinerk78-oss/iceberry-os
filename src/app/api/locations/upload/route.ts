@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { privateBlobStoreId } from "@/lib/storage/blob-url";
 
 const payloadSchema = z.object({
   locationId: z.string().min(1),
@@ -17,9 +18,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json()) as HandleUploadBody;
 
   try {
+    const privateStore = privateBlobStoreId(process.env.BLOB_PRIVATE_STORE_ID);
+    if (privateStore && !process.env.BLOB_PRIVATE_READ_WRITE_TOKEN) {
+      throw new Error("Özel lokasyon yükleme alanı yapılandırılmamış.");
+    }
     const response = await handleUpload({
       body,
       request,
+      ...(privateStore ? { token: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN } : {}),
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         await requirePermission("locations.upload_document");
         const parsed = payloadSchema.safeParse(JSON.parse(clientPayload || "{}"));

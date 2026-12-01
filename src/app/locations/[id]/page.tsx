@@ -144,7 +144,7 @@ export default async function LocationDetailPage({ params }: { params: Promise<{
         </section>
 
         <section id={slug("Raporlar ve Dosyalar")} className="grid gap-5 xl:grid-cols-[340px_1fr]">
-          {canUpload ? <LocationDocumentUpload locationId={location.id} /> : null}
+          {canUpload ? <LocationDocumentUpload locationId={location.id} access={process.env.BLOB_PRIVATE_STORE_ID ? "private" : "public"} /> : null}
           <Card className="p-5 shadow-none">
             <h2 className="font-semibold">Raporlar ve Dosyalar</h2>
             <DocumentGroup title="Lokasyon Analiz Raporları" documents={reports} />
