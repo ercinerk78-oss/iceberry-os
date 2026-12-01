@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
 
   console.log("[Meta Webhook GET]", {
     "hub.mode": mode,
-    "hub.verify_token": verifyToken,
-    "hub.challenge": challenge,
+    hasVerifyToken: Boolean(verifyToken),
+    hasChallenge: Boolean(challenge),
     env: "META_WEBHOOK_VERIFY_TOKEN",
   });
 
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     const message = error instanceof Error ? error.message : "Webhook doğrulaması başarısız.";
     const status = error instanceof MetaWebhookError ? error.status : 403;
 
-    await service.logWebhook({ payload: Object.fromEntries(request.nextUrl.searchParams), result: "ERROR", error: message });
+    await service.logWebhook({ payload: { mode, hasVerifyToken: Boolean(verifyToken), hasChallenge: Boolean(challenge) }, result: "ERROR", error: message });
 
     return Response.json({ error: message }, { status });
   }
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       contentLength: request.headers.get("content-length"),
       contentType: request.headers.get("content-type"),
       hasSignature: Boolean(signature),
-      payload: raw,
+      payloadBytes: Buffer.byteLength(raw, "utf8"),
     });
 
     after(async () => {
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
         console.error("[Meta Webhook POST] Background processing failed", {
           message: error instanceof Error ? error.message : "Meta webhook işlenemedi.",
           stack: error instanceof Error ? error.stack : undefined,
-          payload: raw,
+          payloadBytes: Buffer.byteLength(raw, "utf8"),
         });
       }
     });

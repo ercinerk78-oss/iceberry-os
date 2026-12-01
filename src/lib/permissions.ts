@@ -218,9 +218,9 @@ export function hasPermissionWithOverrides(role: string, permission: Permission,
 
 function effectivePermissionsForRole(role: string, permissions?: readonly Permission[] | null) {
   const defaults = USER_ROLES.includes(role as UserRole) ? ROLE_PERMISSIONS[role as UserRole] : [];
-  if (!permissions?.length) return defaults;
+  if (permissions == null) return defaults;
 
-  return [...new Set([...defaults, ...permissions])];
+  return normalizePermissions(permissions);
 }
 
 export function routePermission(path: string): Permission | null {

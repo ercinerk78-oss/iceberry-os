@@ -114,9 +114,9 @@ const branchRoleAllowedPermissions = new Set<Permission>(["operations", "academy
 function hasRoutePermission(role: string, permission: Permission, permissions?: Permission[]) {
   if (branchRoles.has(role) && !branchRoleAllowedPermissions.has(permission)) return false;
   const defaults = rolePermissions[role] ?? [];
-  if (!permissions?.length) return defaults.includes(permission);
+  if (permissions == null) return defaults.includes(permission);
 
-  return new Set([...defaults, ...permissions]).has(permission);
+  return permissions.includes(permission);
 }
 
 function routePermission(path: string): Permission | null {

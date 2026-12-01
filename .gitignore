@@ -50,3 +50,8 @@ next-env.d.ts
 node_modules/
 *.db
 *.db-journal
+
+# Local tooling caches and generated working files
+/.npm-cache/
+/tmp/
+/outputs/

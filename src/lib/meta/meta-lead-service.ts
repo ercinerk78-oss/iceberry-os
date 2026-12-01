@@ -28,7 +28,7 @@ export class MetaLeadService {
   }
 
   async processWebhook(raw: string, signature: string | null): Promise<MetaProcessResult> {
-    console.log("[Meta Webhook POST] Raw payload", raw);
+    console.log("[Meta Webhook POST] Payload received", { payloadBytes: Buffer.byteLength(raw, "utf8"), hasSignature: Boolean(signature) });
 
     if (!verifyMetaSignature(raw, signature)) {
       console.error("[Meta Webhook POST] İmza doğrulama hatası", {
@@ -67,7 +67,7 @@ export class MetaLeadService {
     });
 
     if (leadgenChanges.length === 0) {
-      console.warn("[Meta Webhook POST] Payload içinde leadgen change bulunamadı", payload);
+      console.warn("[Meta Webhook POST] Payload içinde leadgen change bulunamadı", { object: payload.object, entryCount: payload.entry?.length || 0 });
     }
 
     for (const { entryId, change } of leadgenChanges) {
@@ -84,7 +84,7 @@ export class MetaLeadService {
 
       if (!value || !leadgenId) {
         failed++;
-        console.error("[Meta Webhook POST] leadgen_id bulunamadı", { entryId, change });
+        console.error("[Meta Webhook POST] leadgen_id bulunamadı", { entryId, field: change.field, hasValue: Boolean(value) });
         await this.logWebhook({
           payload: { entryId, change },
           result: "ERROR",
@@ -174,7 +174,7 @@ export class MetaLeadService {
     } catch (error) {
       console.error("[Meta Webhook Log] MetaWebhookLog yazılamadı", {
         message: error instanceof Error ? error.message : "Bilinmeyen veritabanı hatası.",
-        payload: input.payload,
+        payloadStored: false,
         result: input.result,
         leadgenId: input.leadgenId,
       });
