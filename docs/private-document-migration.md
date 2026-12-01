@@ -9,12 +9,14 @@ When absent, current public server uploads keep working. When valid and present,
 Malformed values fail rather than silently creating public files. Private reads and deletes reject URLs belonging to another store.
 Existing public reads continue without sending authentication credentials to their URLs.
 
-Location browser uploads select private access when `BLOB_PRIVATE_STORE_ID` is set. Their token handler additionally requires `BLOB_PRIVATE_READ_WRITE_TOKEN` for that same private store (server-only, never returned to the browser). Missing credentials reject the upload rather than using the legacy public token. These credentials have not been provisioned or tested against a real private store.
+Location browser uploads select private access when `BLOB_PRIVATE_STORE_ID` is set. Their handler issues short-lived, put-only, single-path signed upload authorization through the server SDK using the project connection. No static private read-write key is required or sent to the browser. Missing provider permissions reject the upload rather than using a public fallback.
+
+`BLOB_PRIVATE_CANDIDATE_STORE_ID` configures a test target without activating new private uploads. The settings/users-protected `/settings/storage` page tests upload, authenticated read, SHA-256 equality, anonymous denial, scoped upload authorization and cleanup using customer-free temporary data.
 
 ## Do not enable until these gates pass
 
 1. Create a private store in the existing team and authorize the application through the supported Vercel store connection. Do not replace the legacy public store connection or expose credentials in chat/Git/logs.
-2. Verify location client uploads and upload-token handling against the private store. Confirm that the private token belongs to the configured store; test both missing-token rejection and an actual upload.
+2. Verify location client uploads and presigned upload handling against the private store. Test permission denial, short-lived scoped authorization and an actual upload.
 3. Inventory Document, AcademyMediaAsset and all other file-path references. Compare with the Blob object inventory; do not assume every object is a Document row.
 4. Copy files without deleting the originals. Record source URL, destination URL, byte size and SHA-256 in a protected migration manifest outside Git.
 5. Verify each private object and authenticated application download. Test PDF/image preview, academy playback, branch authorization, revoked permissions and anonymous denial in an isolated environment.

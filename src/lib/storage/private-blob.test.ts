@@ -20,11 +20,14 @@ test("private configuration never silently falls back on invalid store identifie
   for (const value of ["https://abc123.private.blob.vercel-storage.com.evil.test/a", "http://abc123.private.blob.vercel-storage.com/a", "https://user:pass@abc123.private.blob.vercel-storage.com/a"]) assert.throws(() => validatedPrivateBlobUrl(value, "store_abc123"));
 });
 
-test("location uploads require private credentials instead of falling back to public tokens", () => {
+test("location uploads scope private signed URLs to authorized paths without static keys", () => {
   const route = readFileSync(new URL("../../app/api/locations/upload/route.ts", import.meta.url), "utf8");
-  assert.ok(route.includes("privateStore && !process.env.BLOB_PRIVATE_READ_WRITE_TOKEN"));
-  assert.ok(route.includes("token: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN"));
+  assert.ok(route.includes("await handleUploadPresigned"));
+  assert.ok(route.includes('operations: ["put"]'));
+  assert.ok(route.includes("storeId: targetStore, pathname"));
+  assert.ok(!route.includes("BLOB_PRIVATE_READ_WRITE_TOKEN"));
   const component = readFileSync(new URL("../../components/locations/location-forms.tsx", import.meta.url), "utf8");
   assert.ok(component.includes('access?: "public" | "private"'));
   assert.ok(!component.includes('access: "public"'));
+  assert.ok(component.includes("await uploadPresigned("));
 });

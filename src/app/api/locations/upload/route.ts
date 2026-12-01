@@ -1,4 +1,5 @@
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import { issueSignedToken } from "@vercel/blob";
+import { handleUploadPresigned, type HandleUploadPresignedBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -15,18 +16,12 @@ const allowedContentTypes = ["application/pdf", "image/jpeg", "image/png"];
 const maximumSizeInBytes = 25 * 1024 * 1024;
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const body = (await request.json()) as HandleUploadBody;
-
   try {
+    const body = await request.json();
     const privateStore = privateBlobStoreId(process.env.BLOB_PRIVATE_STORE_ID);
-    if (privateStore && !process.env.BLOB_PRIVATE_READ_WRITE_TOKEN) {
-      throw new Error("Özel lokasyon yükleme alanı yapılandırılmamış.");
-    }
-    const response = await handleUpload({
-      body,
-      request,
-      ...(privateStore ? { token: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN } : {}),
-      onBeforeGenerateToken: async (pathname, clientPayload) => {
+    const targetStore = privateStore || process.env.BLOB_STORE_ID;
+    if (!targetStore) throw new Error("Dosya alanı yapılandırılmamış.");
+    const authorize = async (pathname: string, clientPayload: string | null) => {
         await requirePermission("locations.upload_document");
         const parsed = payloadSchema.safeParse(JSON.parse(clientPayload || "{}"));
         if (!parsed.success) throw new Error("Yükleme bilgileri doğrulanamadı.");
@@ -37,15 +32,26 @@ export async function POST(request: Request): Promise<NextResponse> {
         });
         if (!location) throw new Error("Lokasyon bulunamadı.");
         if (!pathname.startsWith(`locations/${parsed.data.locationId}/`)) throw new Error("Geçersiz dosya yolu.");
+        const fileName = pathname.slice(`locations/${parsed.data.locationId}/`.length);
+        if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || [".", ".."].includes(fileName) || pathname.length > 500) throw new Error("Geçersiz dosya adı.");
 
         return {
           allowedContentTypes,
           maximumSizeInBytes,
           addRandomSuffix: true,
+          validUntil: Date.now() + 10 * 60 * 1000,
           tokenPayload: clientPayload,
         };
-      },
-    });
+    };
+    const response = await handleUploadPresigned({
+          body: body as HandleUploadPresignedBody,
+          request,
+          getSignedToken: async (pathname, clientPayload) => {
+            const policy = await authorize(pathname, clientPayload);
+            const token = await issueSignedToken({ storeId: targetStore, pathname, operations: ["put"], validUntil: policy.validUntil, allowedContentTypes, maximumSizeInBytes });
+            return { token, urlOptions: { addRandomSuffix: true, allowOverwrite: false, allowedContentTypes, maximumSizeInBytes } };
+          },
+        });
 
     return NextResponse.json(response);
   } catch (error) {

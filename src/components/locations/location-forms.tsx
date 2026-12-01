@@ -2,7 +2,7 @@
 
 import type React from "react";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import type { CandidateLocation, CandidateLocationMatch, FranchiseCandidate, Lead, LeadCandidateLocation } from "@prisma/client";
 import { Archive, LinkIcon, Upload } from "lucide-react";
 
@@ -120,7 +120,7 @@ export function LocationDocumentUpload({ locationId, access = "public" }: { loca
         const uploaded = [];
         for (const [index, file] of files.entries()) {
           const safeName = file.name.replace(/[^\w.\-]+/g, "-").toLowerCase();
-          const blob = await upload(`locations/${locationId}/${Date.now()}-${safeName}`, file, {
+          const blob = await uploadPresigned(`locations/${locationId}/${Date.now()}-${safeName}`, file, {
             access,
             handleUploadUrl: "/api/locations/upload",
             clientPayload: JSON.stringify({ locationId, documentType }),
