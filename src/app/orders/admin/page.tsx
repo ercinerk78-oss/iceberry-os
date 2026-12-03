@@ -18,11 +18,13 @@ export default async function AdminOrders({
     where: {
       status: params.status && !["DRAFT", "DRAFT_CANCELLED"].includes(params.status) ? params.status : { notIn: ["DRAFT", "DRAFT_CANCELLED"] },
       OR: params.q
-        ? [{ orderNumber: containsInsensitive(params.q) }, { franchisee: { companyName: containsInsensitive(params.q) } }, { branch: { branchName: containsInsensitive(params.q) } }]
+        ? [{ orderNumber: containsInsensitive(params.q) }, { customerName: containsInsensitive(params.q) }, { franchisee: { companyName: containsInsensitive(params.q) } }, { branch: { branchName: containsInsensitive(params.q) } }]
         : undefined,
     },
     select: {
       id: true,
+      orderType: true,
+      customerName: true,
       orderNumber: true,
       status: true,
       invoiceStatus: true,

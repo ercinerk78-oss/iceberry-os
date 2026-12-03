@@ -14,6 +14,7 @@ export async function runDraftListTransaction(tx: Prisma.TransactionClient, raw:
   if (input.command === "submit") {
     const saved = await tx.franchiseOrder.findUnique({ where: { id: input.id }, include: { items: true } });
     if (!saved) throw new Error("Taslak bulunamadı.");
+    if (saved.orderType && saved.orderType !== "FRANCHISE_SALE") throw new Error("Harici satış kendi ekranından yönetilmelidir.");
     return saveOrderDraftTransaction(tx, draftRequestSchema.parse({ id: saved.id, version: input.version, command: "submit", warehouseId: saved.warehouseId,
       branchId: saved.branchId || undefined, franchiseeId: saved.franchiseeId || undefined,
       notes: saved.notes || undefined, requestedDeliveryDate: saved.requestedDeliveryDate?.toISOString().slice(0, 10), invoicePreference: saved.invoicePreference,
@@ -24,6 +25,7 @@ export async function runDraftListTransaction(tx: Prisma.TransactionClient, raw:
   await tx.$queryRaw`SELECT id FROM "FranchiseOrder" WHERE id = ${input.id} FOR UPDATE`;
   const existing = await tx.franchiseOrder.findUnique({ where: { id: input.id } });
   if (!existing) throw new Error("Taslak bulunamadı.");
+  if (existing.orderType && existing.orderType !== "FRANCHISE_SALE") throw new Error("Harici satış kendi ekranından yönetilmelidir.");
   try { assertDraftEditable(existing.status, existing.draftVersion, input.version); }
   catch (error) { throw new DraftConflict(error instanceof Error ? error.message : "Taslak güncellendi."); }
   if (existing.warehouseDraftStage === input.stage) return { id: existing.id, version: existing.draftVersion, orderNumber: existing.orderNumber, status: existing.status, warehouseDraftStage: existing.warehouseDraftStage, updatedAt: existing.updatedAt.toISOString() };

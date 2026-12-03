@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { OrderApprovalButton } from "@/components/orders/order-approval-button";
 
 import { orderCommand } from "@/app/orders/actions";
@@ -19,6 +20,8 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
     where: { id, status: { notIn: ["DRAFT", "DRAFT_CANCELLED"] } },
     select: {
       id: true,
+      orderType: true,
+      customerName: true,
       orderNumber: true,
       status: true,
       invoiceStatus: true,
@@ -64,7 +67,7 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
               <div>
                 <Badge>{warehouseLabel(ORDER_STATUSES, order.status)}</Badge>
                 <p className="mt-2 font-semibold">
-                  {order.franchisee ? `${order.franchisee.companyName} · ` : ""}{order.branch?.branchName ?? "Genel sipariş"}
+                  {order.orderType === "EXTERNAL_SALE" ? `Harici Satış · ${order.customerName}` : <>{order.franchisee ? `${order.franchisee.companyName} · ` : ""}{order.branch?.branchName ?? "Genel sipariş"}</>}
                 </p>
                 <p className="text-sm text-[#65705f]">
                   {order.warehouse.name} · Teslim {dateTime(order.requestedDeliveryDate)}
@@ -121,6 +124,10 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
               <CardTitle>İşlemler</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
+              {order.orderType === "EXTERNAL_SALE" && <>
+                <Button asChild variant="outline"><Link href={`/orders/external/${id}`}>Harici Satış / Fatura</Link></Button>
+                {order.status === "STOCK_RESERVED" && <form action={orderCommand.bind(null, id, "queue")}><Button>Depoya Aktar</Button></form>}
+              </>}
               {order.status === "SUBMITTED" ? (
                 <>
                   <OrderApprovalButton orderId={id} detailed />

@@ -9,6 +9,8 @@ export default async function WarehouseOrders() {
     where: { status: { in: ["WAREHOUSE_QUEUE", "PREPARING", "READY"] } },
     select: {
       id: true,
+      orderType: true,
+      customerName: true,
       orderNumber: true,
       status: true,
       invoiceStatus: true,

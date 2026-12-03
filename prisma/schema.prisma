@@ -2762,6 +2762,9 @@ model FranchiseOrder {
   franchiseeId          String?
   branchId              String?
   customerName          String?
+  salesCustomerId       String?
+  salesCustomerSnapshot Json?
+  salesPaymentStatus    String                  @default("UNPAID")
   source                String                  @default("MANUAL_OTHER")
   orderType             String                  @default("FRANCHISE_SALE")
   warehouseId           String
@@ -2799,6 +2802,7 @@ model FranchiseOrder {
   updatedAt             DateTime                @updatedAt
   franchisee            Franchisee?             @relation(fields: [franchiseeId], references: [id], onDelete: Restrict)
   branch                Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  salesCustomer         SalesCustomer?          @relation(fields: [salesCustomerId], references: [id], onDelete: Restrict)
   warehouse             Warehouse               @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   items                 FranchiseOrderItem[]
   activities            OrderActivity[]
@@ -2815,6 +2819,7 @@ model FranchiseOrder {
   @@index([status, createdAt])
   @@index([source, createdAt])
   @@index([orderType, createdAt])
+  @@index([salesCustomerId, createdAt])
   @@index([financialStatus, createdAt])
   @@index([parasutInvoiceId])
   @@index([franchiseeId, createdAt])
@@ -2822,9 +2827,29 @@ model FranchiseOrder {
   @@index([warehouseId, status])
 }
 
+model SalesCustomer {
+  id               String           @id @default(cuid())
+  name             String
+  phone            String?
+  email            String?
+  taxNumber        String?          @unique
+  taxOffice        String?
+  address          String?
+  city             String?
+  district         String?
+  parasutContactId String?          @unique
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  orders           FranchiseOrder[]
+
+  @@index([isActive, name])
+}
+
 model FranchiseOrderItem {
   id                 String              @id @default(cuid())
   orderId            String
+  invoicedQuantity   Float               @default(0)
   productId          String
   productName        String
   sku                String

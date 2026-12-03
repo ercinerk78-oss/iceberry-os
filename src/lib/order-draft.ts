@@ -14,13 +14,15 @@ export const draftValuesSchema = z.object({
 export type DraftValues = z.infer<typeof draftValuesSchema>;
 export const emptyDraftValues = (): DraftValues => ({ cart: {}, shortages: {}, baseMode: {}, franchiseeId: "", branchId: "", requestedDeliveryDate: "", invoicePreference: "CREATE_LATER", notes: "" });
 export const draftRequestSchema = z.object({
+  orderType: z.enum(["FRANCHISE_SALE", "EXTERNAL_SALE"]).optional(),
+  salesCustomerId: z.string().optional(),
   id: z.uuid(), version: z.number().int().min(0), command: z.enum(["save", "submit", "cancel"]),
   warehouseId: z.string().min(1),
   franchiseeId: z.string().optional(), branchId: z.string().optional(),
   requestedDeliveryDate: z.string().optional(),
   invoicePreference: z.enum(["CREATE_PARASUT_INVOICE", "CREATE_LATER", "NOT_REQUIRED"]),
   notes: z.string().max(1000).optional(),
-  items: z.array(shortageLineSchema).max(200),
+  items: z.array(shortageLineSchema.safeExtend({ unitPrice: z.number().finite().min(0).max(1e9).optional() })).max(200),
 }).refine(data => new Set(data.items.map(item => item.productId)).size === data.items.length, "Aynı ürün tek satırda bulunmalıdır.");
 export type DraftRequest = z.infer<typeof draftRequestSchema>;
 export type DraftRecord = { id: string; version: number; orderNumber: string; status: string; updatedAt: string; warehouseDraftStage?: string };

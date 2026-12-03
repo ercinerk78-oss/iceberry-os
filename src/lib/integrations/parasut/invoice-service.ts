@@ -23,6 +23,7 @@ import { BranchLedgerService } from "@/lib/finance/ledger-service";
 import { shipmentBasedInvoiceSummary } from "@/lib/order-invoicing";
 import { prisma } from "@/lib/prisma";
 import { syncPurchaseOrderReceiptProgress } from "@/lib/procurement-service";
+import { matchExternalSaleInvoice } from "@/lib/external-sales-invoicing";
 
 const invoiceBlockedOrderTypes = ["INTERNAL_TRANSFER", "BRANCH_TRANSFER", "SAMPLE", "WAREHOUSE_TRANSFER"];
 
@@ -79,6 +80,10 @@ export class ParasutInvoiceService {
       throw new Error(MANUAL_REVIEW_REASONS.INVOICE_MATCH_REQUIRED);
     }
 
+    if (order.orderType === "EXTERNAL_SALE") {
+      await matchExternalSaleInvoice(order.id, invoice.id, "Paraşüt");
+      return { entityType: "FranchiseOrder", entityId: order.id };
+    }
     const total = new Prisma.Decimal(invoice.total);
     const orderTotal = new Prisma.Decimal(order.grandTotal);
     const status = total.equals(orderTotal) && (invoice.currency ?? "TRY") === order.currency

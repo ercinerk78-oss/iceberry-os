@@ -10,6 +10,8 @@ type Row = {
   orderNumber: string;
   status: string;
   invoiceStatus: string;
+  orderType?: string;
+  customerName?: string | null;
   grandTotal: number;
   currency: string;
   createdAt: Date;
@@ -24,7 +26,7 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
       <table className="w-full min-w-[850px] text-sm">
         <thead className="bg-[#f1f4ef] text-left">
           <tr>
-            {["Sipariş", "Şube / Grup", "Durum", "Kalem", "Tutar", "Tarih", "İşlem"].map((header) => (
+            {["Sipariş", "Şube / Müşteri", "Durum", "Kalem", "Tutar", "Tarih", "İşlem"].map((header) => (
               <th key={header} className="p-3">
                 {header}
               </th>
@@ -36,8 +38,8 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
             <tr key={order.id} className={`border-t ${order.items.some((item) => item.manualShortShipment) ? "bg-rose-50" : ""}`}>
               <td className="p-3 font-semibold">{order.orderNumber}</td>
               <td className="p-3">
-                {order.franchisee?.companyName ?? order.branch?.branchName ?? "Şube belirtilmedi"}
-                <div className="text-xs text-[#65705f]">{order.branch?.branchName ?? "Genel"}</div>
+                {order.customerName ?? order.franchisee?.companyName ?? order.branch?.branchName ?? "Şube belirtilmedi"}
+                <div className="text-xs text-[#65705f]">{order.orderType === "EXTERNAL_SALE" ? "Harici Satış" : order.branch?.branchName ?? "Genel"}</div>
               </td>
               <td className="p-3">
                 <Badge variant="outline">{warehouseLabel(ORDER_STATUSES, order.status)}</Badge>

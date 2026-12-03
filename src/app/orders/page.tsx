@@ -18,7 +18,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   if (params.draft && !z.uuid().safeParse(params.draft).success) notFound();
   const draftId = params.new ? randomUUID() : params.draft || randomUUID();
-  const selectedDraft = await prisma.franchiseOrder.findUnique({ where: { id: draftId }, select: {
+  const selectedDraft = await prisma.franchiseOrder.findUnique({ where: { id: draftId, orderType: "FRANCHISE_SALE" }, select: {
     id: true, orderNumber: true, draftVersion: true, status: true, warehouseDraftStage: true, warehouseId: true, franchiseeId: true, branchId: true, invoicePreference: true, notes: true, requestedDeliveryDate: true, updatedAt: true,
     items: { select: { productId: true, quantity: true, manualShortShipment: true, manualMissingQuantity: true } },
   } });
@@ -63,7 +63,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       orderBy: { name: "asc" },
     }),
   ]);
-  const drafts = await prisma.franchiseOrder.findMany({ where: { status: "DRAFT" }, take: 50, orderBy: { updatedAt: "desc" }, select: {
+  const drafts = await prisma.franchiseOrder.findMany({ where: { status: "DRAFT", orderType: "FRANCHISE_SALE" }, take: 50, orderBy: { updatedAt: "desc" }, select: {
     id: true, orderNumber: true, draftVersion: true, status: true, warehouseDraftStage: true, updatedAt: true, grandTotal: true, currency: true, branch: { select: { branchName: true } }, franchisee: { select: { companyName: true } }, _count: { select: { items: true } },
   } });
   const initialValues = emptyDraftValues();

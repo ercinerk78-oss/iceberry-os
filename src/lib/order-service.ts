@@ -9,6 +9,8 @@ import { orderSchema } from "@/lib/validations/order";
 import { orderNumber } from "@/lib/warehouse";
 import { assertOrderLineStock } from "@/lib/order-stock-check";
 import { assertPickingEditable, executeOrderPreparation, executeOrderQueue, lockOrder } from "@/lib/order-preparation";
+import { isSalesOrder } from "@/lib/external-sales";
+import { createExternalSaleInvoice } from "@/lib/external-sales-invoicing";
 
 type Input = Parameters<typeof orderSchema.parse>[0];
 
@@ -125,6 +127,11 @@ export async function approveOrder(id: string) {
 }
 
 export async function createInvoice(id: string) {
+  const order = await prisma.franchiseOrder.findUniqueOrThrow({ where: { id }, select: { orderType: true } });
+  if (order.orderType === "EXTERNAL_SALE") {
+    await createExternalSaleInvoice(id);
+    return prisma.franchiseOrder.findUniqueOrThrow({ where: { id } });
+  }
   await new ParasutInvoiceService().createSalesInvoiceForOrder(id);
   return prisma.franchiseOrder.findUniqueOrThrow({ where: { id } });
 }
@@ -430,7 +437,7 @@ export async function shipOrder(
     if (!order.readyToShipAt) {
       throw new Error("Depo kontrolü onaylanmadan sevkiyat yapılamaz.");
     }
-    if (!["CREATED", "NOT_REQUIRED"].includes(order.invoiceStatus)) {
+    if (order.orderType !== "EXTERNAL_SALE" && !["CREATED", "NOT_REQUIRED"].includes(order.invoiceStatus)) {
       throw new Error("Depo onaylı fatura oluşmadan sevkiyat yapılamaz.");
     }
 
@@ -452,7 +459,7 @@ export async function shipOrder(
         quantity: shipQuantity,
         referenceType: "SHIPMENT",
         referenceId: id,
-        netSalesAmount: order.orderType === "FRANCHISE_SALE" ? item.lineSubtotal / item.quantity * shipQuantity : undefined,
+        netSalesAmount: isSalesOrder(order.orderType) ? item.lineSubtotal / item.quantity * shipQuantity : undefined,
         valuationCurrency: order.currency,
         description: `${order.orderNumber} sevkiyatı.`,
       });

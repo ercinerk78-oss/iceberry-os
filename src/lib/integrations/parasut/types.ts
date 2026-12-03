@@ -28,6 +28,7 @@ export type ParasutInvoicePayload = {
 };
 
 export type CreateSalesInvoiceInput = {
+  externalReferenceKey?: string;
   orderId: string;
   orderNumber: string;
   contactExternalId: string;

@@ -35,6 +35,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
           OR: [
             { shipmentNumber: containsInsensitive(q) },
             { order: { orderNumber: containsInsensitive(q) } },
+            { order: { customerName: containsInsensitive(q) } },
             { order: { franchisee: { companyName: containsInsensitive(q) } } },
             { order: { branch: { branchName: containsInsensitive(q) } } },
           ],
@@ -48,6 +49,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
       ? {
           OR: [
             { order: { orderNumber: containsInsensitive(q) } },
+            { order: { customerName: containsInsensitive(q) } },
             { order: { franchisee: { companyName: containsInsensitive(q) } } },
             { branch: { branchName: containsInsensitive(q) } },
             { product: { name: containsInsensitive(q) } },
@@ -71,6 +73,8 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
           select: {
             id: true,
             orderNumber: true,
+            customerName: true,
+            orderType: true,
             status: true,
             franchisee: { select: { companyName: true } },
             branch: { select: { branchName: true } },
@@ -83,7 +87,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
     prisma.shipmentBackorder.findMany({
       where: backorderWhere,
       include: {
-        order: { select: { id: true, orderNumber: true, franchisee: { select: { companyName: true } } } },
+        order: { select: { id: true, orderNumber: true, customerName: true, orderType: true, franchisee: { select: { companyName: true } } } },
         branch: { select: { id: true, branchName: true } },
         shipment: { select: { shipmentNumber: true } },
         product: { select: { name: true, sku: true } },
@@ -126,7 +130,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
             <div key={shipment.id} className="rounded-xl border bg-white p-4">
               <b>{shipment.shipmentNumber}</b> · <Badge variant="outline">{shipment.order.status}</Badge>
               <p className="mt-1 text-sm text-[#65705f]">
-                {shipment.order.franchisee ? `${shipment.order.franchisee.companyName} / ` : ""}{shipment.order.branch?.branchName ?? "Genel"} · {shipment.carrierName ?? "Taşıyıcı yok"} · {shipment.trackingNumber ?? "Takip no yok"} · {dateTime(shipment.shippedAt)}
+                {shipment.order.orderType === "EXTERNAL_SALE" ? `Harici Satış · ${shipment.order.customerName}` : <>{shipment.order.franchisee ? `${shipment.order.franchisee.companyName} / ` : ""}{shipment.order.branch?.branchName ?? "Genel"}</>} · {shipment.carrierName ?? "Taşıyıcı yok"} · {shipment.trackingNumber ?? "Takip no yok"} · {dateTime(shipment.shippedAt)}
               </p>
               <Button asChild size="sm" variant="outline" className="mt-3"><Link href={`/orders/admin/${shipment.order.id}`}>Sipariş Detayı</Link></Button>
             </div>
@@ -149,7 +153,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
                       </div>
                       <h3 className="mt-3 font-semibold">{item.product.name}</h3>
                       <p className="text-sm text-[#65705f]">
-                        {item.branch?.branchName ?? item.order?.franchisee?.companyName ?? "Şube belirtilmedi"} · {item.order ? `Sipariş ${item.order.orderNumber}` : "Manuel kayıt"} · Sevkiyat {item.shipment?.shipmentNumber ?? "-"}
+                        {item.order?.customerName ?? item.branch?.branchName ?? item.order?.franchisee?.companyName ?? "Şube belirtilmedi"} · {item.order?.orderType === "EXTERNAL_SALE" ? "Harici Satış · " : ""}{item.order ? `Sipariş ${item.order.orderNumber}` : "Manuel kayıt"} · Sevkiyat {item.shipment?.shipmentNumber ?? "-"}
                       </p>
                       <p className="mt-2 text-sm">
                         Sipariş: <b>{item.orderedQuantity} {item.unit}</b> · Sevk: <b>{item.shippedQuantity} {item.unit}</b> · Kalan: <b>{item.outstandingQuantity} {item.unit}</b> · Açık gün: <b>{daysOpen}</b>
