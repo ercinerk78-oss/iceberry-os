@@ -11,7 +11,9 @@ export type GoodsReceiptActionState = { ok: boolean; message: string };
 export async function createGoodsReceiptAction(_: GoodsReceiptActionState, formData: FormData): Promise<GoodsReceiptActionState> {
   try {
     const user = await requirePermission("warehouse");
+    if (!formData.get("submissionId")) return { ok: false, message: "Mal kabul formunu yenileyip tekrar deneyin." };
     const receipt = await createGoodsReceipt({
+      submissionId: String(formData.get("submissionId") || ""),
       purchaseOrderId: String(formData.get("purchaseOrderId") || ""),
       closeRemaining: formData.get("closeRemaining") === "on",
       invoiceNumber: optionalString(formData.get("invoiceNumber")),

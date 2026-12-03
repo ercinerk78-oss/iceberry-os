@@ -22,7 +22,7 @@ type OrderOption = {
 
 const initialState: GoodsReceiptActionState = { ok: false, message: "" };
 
-export function GoodsReceiptForm({ orders }: { orders: OrderOption[] }) {
+export function GoodsReceiptForm({ orders, submissionId }: { orders: OrderOption[]; submissionId: string }) {
   const [state, action, pending] = useActionState(createGoodsReceiptAction, initialState);
   const [selectedOrderId, setSelectedOrderId] = useState(orders[0]?.id ?? "");
   const selectedOrder = useMemo(() => orders.find((order) => order.id === selectedOrderId), [orders, selectedOrderId]);
@@ -37,6 +37,7 @@ export function GoodsReceiptForm({ orders }: { orders: OrderOption[] }) {
 
   return (
     <form action={action} className="space-y-4">
+      <input type="hidden" name="submissionId" value={submissionId} />
       <Card className="shadow-none">
         <CardHeader><CardTitle>Gelen Ürünü Say ve Kabul Et</CardTitle></CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">

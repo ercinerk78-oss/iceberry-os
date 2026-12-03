@@ -8,6 +8,7 @@ import { executeOrderApproval, ORDER_APPROVAL_TRANSACTION_OPTIONS } from "@/lib/
 import { orderSchema } from "@/lib/validations/order";
 import { orderNumber } from "@/lib/warehouse";
 import { assertOrderLineStock } from "@/lib/order-stock-check";
+import { assertPickingEditable, executeOrderPreparation, executeOrderQueue, lockOrder } from "@/lib/order-preparation";
 
 type Input = Parameters<typeof orderSchema.parse>[0];
 
@@ -129,10 +130,8 @@ export async function createInvoice(id: string) {
 }
 
 export async function changeOrderStatus(id: string, status: string) {
-  return prisma.franchiseOrder.update({
-    where: { id },
-    data: { status, activities: { create: { type: "STATUS_CHANGED", description: `Sipariş durumu ${status} olarak güncellendi.` } } },
-  });
+  if (status !== "WAREHOUSE_QUEUE") throw new Error("Geçersiz sipariş geçişi.");
+  return prisma.$transaction(tx => executeOrderQueue(tx, id), ORDER_APPROVAL_TRANSACTION_OPTIONS);
 }
 
 export async function scanOrderBarcode(orderId: string, barcodeInput: string, userId?: string) {
@@ -140,6 +139,7 @@ export async function scanOrderBarcode(orderId: string, barcodeInput: string, us
   if (!barcode) throw new Error("Barkod okutmalısınız.");
 
   return prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const order = await tx.franchiseOrder.findUnique({
       where: { id: orderId },
       include: {
@@ -162,6 +162,7 @@ export async function scanOrderBarcode(orderId: string, barcodeInput: string, us
       },
     });
     if (!order) throw new Error("Sipariş bulunamadı.");
+    assertPickingEditable(order);
     if (["SHIPPED", "DELIVERED", "CANCELLED", "REJECTED"].includes(order.status)) {
       throw new Error("Kapalı sipariş için barkod okutulamaz.");
     }
@@ -214,6 +215,8 @@ export async function scanOrderBarcode(orderId: string, barcodeInput: string, us
       data: {
         status: "PREPARING",
         pickingStartedAt: order.pickingStartedAt ?? new Date(),
+        readyToShipAt: null,
+        packedAt: null,
         activities: {
           create: {
             type: "BARCODE_PICKED",
@@ -237,16 +240,18 @@ export async function overrideOrderPickingItem(input: {
   userId?: string;
 }) {
   if (!manualReasonKeys.includes(input.reason)) throw new Error("Manuel işlem için geçerli bir neden seçmelisiniz.");
-  if (input.pickedQuantity < 0) throw new Error("Hazırlanan miktar negatif olamaz.");
+  if (!Number.isFinite(input.pickedQuantity) || input.pickedQuantity < 0) throw new Error("Hazırlanan miktar geçerli ve negatif olmayan bir sayı olmalıdır.");
   const note = input.note?.trim();
   if (!note) throw new Error("Manuel işlem notu zorunludur.");
 
   return prisma.$transaction(async (tx) => {
+    await lockOrder(tx, input.orderId);
     const item = await tx.franchiseOrderItem.findUnique({
       where: { id: input.orderItemId },
       include: { order: true, product: { select: { barcode: true } } },
     });
     if (!item || item.orderId !== input.orderId) throw new Error("Sipariş kalemi bulunamadı.");
+    assertPickingEditable(item.order);
     if (["SHIPPED", "DELIVERED", "CANCELLED", "REJECTED"].includes(item.order.status)) {
       throw new Error("Kapalı sipariş kalemi değiştirilemez.");
     }
@@ -279,6 +284,8 @@ export async function overrideOrderPickingItem(input: {
       data: {
         status: "PREPARING",
         pickingStartedAt: item.order.pickingStartedAt ?? new Date(),
+        readyToShipAt: null,
+        packedAt: null,
         activities: {
           create: {
             type: "PICKING_MANUAL_OVERRIDE",
@@ -293,6 +300,7 @@ export async function overrideOrderPickingItem(input: {
 
 export async function confirmWarehouseControl(orderId: string, userId?: string) {
   return prisma.$transaction(async (tx) => {
+    await lockOrder(tx, orderId);
     const order = await tx.franchiseOrder.findUnique({
       where: { id: orderId },
       include: {
@@ -310,6 +318,8 @@ export async function confirmWarehouseControl(orderId: string, userId?: string) 
       },
     });
     if (!order) throw new Error("Sipariş bulunamadı.");
+    assertPickingEditable(order);
+    if (order.status === "READY" && order.readyToShipAt) return order;
     if (["SHIPPED", "DELIVERED", "CANCELLED", "REJECTED"].includes(order.status)) {
       throw new Error("Kapalı sipariş onaylanamaz.");
     }
@@ -371,13 +381,14 @@ export async function releaseOrder(id: string, status: "REJECTED" | "CANCELLED")
       throw new Error("Sipariş bulunamadı.");
     }
     if (["REJECTED", "CANCELLED", "SHIPPED", "DELIVERED"].includes(order.status)) return order;
+    if (order.items.some((item) => item.shippedQuantity > 0)) throw new Error("Kısmi sevk edilen sipariş iptal yerine iade veya kalan ürün incelemesine alınmalıdır.");
 
-    if (["APPROVED", "STOCK_RESERVED", "WAREHOUSE_QUEUE", "PREPARING", "READY"].includes(order.status)) {
-      for (const item of order.items) {
+    if (order.items.some((item) => item.reservedQuantity > 0)) {
+      for (const item of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) {
         await releaseReservation(tx, {
           warehouseId: order.warehouseId,
           productId: item.productId,
-          quantity: item.reservedQuantity || item.quantity,
+          quantity: item.reservedQuantity,
           referenceType: "ORDER",
           referenceId: id,
           description: "Sipariş kapatıldığı için rezervasyon iade edildi.",
@@ -398,28 +409,7 @@ export async function releaseOrder(id: string, status: "REJECTED" | "CANCELLED")
 }
 
 export async function prepareOrder(id: string, items: { id: string; preparedQuantity: number; missingQuantity: number }[]) {
-  return prisma.$transaction(async (tx) => {
-    for (const item of items) {
-      await tx.franchiseOrderItem.update({
-        where: { id: item.id },
-        data: {
-          preparedQuantity: item.preparedQuantity,
-          pickedQuantity: item.preparedQuantity,
-          packedQuantity: item.preparedQuantity,
-          missingQuantity: item.missingQuantity,
-        },
-      });
-    }
-
-    return tx.franchiseOrder.update({
-      where: { id },
-      data: {
-        status: "PREPARING",
-        pickingStartedAt: new Date(),
-        activities: { create: { type: "ORDER_PICKING_STARTED", description: "Depo hazırlık miktarları güncellendi." } },
-      },
-    });
-  });
+  return prisma.$transaction(tx => executeOrderPreparation(tx, id, items), ORDER_APPROVAL_TRANSACTION_OPTIONS);
 }
 
 export async function shipOrder(
@@ -435,7 +425,8 @@ export async function shipOrder(
     if (!order) {
       throw new Error("Sipariş bulunamadı.");
     }
-    if (order.status === "SHIPPED") return order;
+    if (["SHIPPED", "DELIVERED"].includes(order.status)) return order;
+    if (["CANCELLED", "REJECTED"].includes(order.status)) throw new Error("İptal edilen veya reddedilen sipariş sevk edilemez.");
     if (!order.readyToShipAt) {
       throw new Error("Depo kontrolü onaylanmadan sevkiyat yapılamaz.");
     }
@@ -444,7 +435,7 @@ export async function shipOrder(
     }
 
     let hasShipmentQuantity = false;
-    for (const item of order.items) {
+    for (const item of [...order.items].sort((a, b) => a.productId.localeCompare(b.productId))) {
       if (item.preparedQuantity + item.missingQuantity < item.quantity) {
         throw new Error("Tüm kalemler kontrol edilmeden sevkiyat yapılamaz.");
       }

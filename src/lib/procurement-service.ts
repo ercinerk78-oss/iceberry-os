@@ -5,6 +5,7 @@ import { assertPurchaseOrderEditable, assertPurchaseQuantity } from "@/lib/purch
 import { calculatePurchaseLine, calculatePurchaseTotals, purchaseOrderNumber, purchaseRequestNumber } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 import { increaseStock } from "@/lib/stock-service";
+import { receiptReplay, receiptSubmission } from "@/lib/receipt-submission";
 import { goodsReceiptSchema, purchaseOrderLineSchema, purchaseOrderSchema, purchaseRequestSchema, supplierProductSchema } from "@/lib/validations/procurement";
 
 type PurchaseOrderInput = Parameters<typeof purchaseOrderSchema.parse>[0];
@@ -240,9 +241,12 @@ export async function createPurchaseOrder(input: PurchaseOrderInput, userId?: st
 
 export async function createGoodsReceipt(input: GoodsReceiptInput, userId?: string) {
   const data = goodsReceiptSchema.parse(input);
+  const submission = receiptSubmission(data, userId);
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${data.purchaseOrderId} FOR UPDATE`;
+    const replay = await receiptReplay(tx, submission, data.purchaseOrderId, userId);
+    if (replay) return replay;
     const order = await tx.purchaseOrder.findUnique({
       where: { id: data.purchaseOrderId },
       include: { items: true, supplier: true, warehouse: true },
@@ -266,6 +270,8 @@ export async function createGoodsReceipt(input: GoodsReceiptInput, userId?: stri
 
     const receipt = await tx.goodsReceipt.create({
       data: {
+        id: submission.id,
+        externalDocumentId: submission.fingerprint,
         warehouseId: order.warehouseId,
         supplierId: order.supplierId,
         purchaseOrderId: order.id,
@@ -307,7 +313,7 @@ export async function createGoodsReceipt(input: GoodsReceiptInput, userId?: stri
       include: { items: true },
     });
 
-    for (const item of receipt.items) {
+    for (const item of [...receipt.items].sort((a, b) => (a.productId ?? "").localeCompare(b.productId ?? ""))) {
       if (!item.productId || item.acceptedQuantity <= 0) continue;
       await increaseStock(tx, {
         warehouseId: order.warehouseId,

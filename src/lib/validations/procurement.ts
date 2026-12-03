@@ -60,6 +60,7 @@ export const goodsReceiptLineSchema = z.object({
 });
 
 export const goodsReceiptSchema = z.object({
+  submissionId: z.string().uuid().optional(),
   purchaseOrderId: z.string().min(1, "Satın alma siparişi seçmelisiniz."),
   closeRemaining: z.boolean().default(false),
   invoiceNumber: z.string().max(120).optional(),

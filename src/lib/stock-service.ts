@@ -67,7 +67,7 @@ export async function setPhysicalStock(
   tx: Tx,
   context: StockContext & { quantity: number; movementType?: string; reasonCode?: string },
 ) {
-  if (context.quantity < 0) throw new Error("Stok miktarı negatif olamaz.");
+  if (!Number.isFinite(context.quantity) || context.quantity < 0) throw new Error("Stok miktarı geçerli ve negatif olmayan bir sayı olmalıdır.");
   const current = await getStock(tx, context.warehouseId, context.productId);
   if (context.quantity < (current?.reservedQuantity ?? 0)) {
     throw new Error("Fiziksel stok, rezerve miktarın altına indirilemez.");
@@ -112,7 +112,7 @@ export async function increaseStock(
   tx: Tx,
   context: StockContext & { quantity: number; movementType: string; unitCost?: number | null; valuationCurrency?: string },
 ) {
-  if (context.quantity <= 0) throw new Error("Stok giriş miktarı sıfırdan büyük olmalıdır.");
+  if (!Number.isFinite(context.quantity) || context.quantity <= 0) throw new Error("Stok giriş miktarı sıfırdan büyük olmalıdır.");
   const current = await getStock(tx, context.warehouseId, context.productId);
   const beforeQuantity = current?.quantity ?? 0;
   const reservedQuantity = current?.reservedQuantity ?? 0;
@@ -154,7 +154,7 @@ export async function increaseStock(
 }
 
 export async function reserveStock(tx: Tx, context: StockContext & { quantity: number }) {
-  if (context.quantity <= 0) throw new Error("Rezervasyon miktarı sıfırdan büyük olmalıdır.");
+  if (!Number.isFinite(context.quantity) || context.quantity <= 0) throw new Error("Rezervasyon miktarı sıfırdan büyük olmalıdır.");
   const current = await getStock(tx, context.warehouseId, context.productId);
   if (!current || current.availableQuantity < context.quantity) throw new Error("Yeterli kullanılabilir stok yok.");
   const beforeAvailable = current.availableQuantity;
@@ -180,6 +180,7 @@ export async function reserveStock(tx: Tx, context: StockContext & { quantity: n
 }
 
 export async function releaseReservation(tx: Tx, context: StockContext & { quantity: number }) {
+  if (!Number.isFinite(context.quantity)) throw new Error("Rezervasyon miktarı geçerli bir sayı olmalıdır.");
   if (context.quantity <= 0) return null;
   const current = await getStock(tx, context.warehouseId, context.productId);
   if (!current) return null;
@@ -208,7 +209,7 @@ export async function releaseReservation(tx: Tx, context: StockContext & { quant
 }
 
 export async function shipReservedStock(tx: Tx, context: StockContext & { quantity: number; netSalesAmount?: number; valuationCurrency?: string }) {
-  if (context.quantity <= 0) throw new Error("Sevkiyat miktarı sıfırdan büyük olmalıdır.");
+  if (!Number.isFinite(context.quantity) || context.quantity <= 0) throw new Error("Sevkiyat miktarı sıfırdan büyük olmalıdır.");
   const current = await getStock(tx, context.warehouseId, context.productId);
   if (!current || current.quantity < context.quantity || current.reservedQuantity < context.quantity) {
     throw new Error("Rezerve fiziksel stok yetersiz.");

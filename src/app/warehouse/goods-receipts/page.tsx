@@ -5,6 +5,7 @@ import { GoodsReceiptForm } from "@/components/warehouse/goods-receipt-form";
 import { prisma } from "@/lib/prisma";
 import { emptyOnMissingSchema } from "@/lib/supply-chain-data";
 import { dateTime } from "@/lib/warehouse";
+import { randomUUID } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function GoodsReceiptsPage() {
     <AppShell activeHref="/warehouse/goods-receipts" eyebrow="Merkez depo" title="Bekleyen Mal Kabuller">
       <div className="space-y-5">
         <GoodsReceiptForm
+          submissionId={randomUUID()}
           orders={openOrders
             .filter((order) => order.items.length)
             .map((order) => ({
@@ -71,7 +73,7 @@ export default async function GoodsReceiptsPage() {
                     <Badge variant="secondary">{row.sourceSystem}</Badge>
                     {row.discrepancyStatus !== "NONE" ? <Badge variant="outline">{row.discrepancyStatus}</Badge> : null}
                   </div>
-                  <p className="mt-2 font-semibold">{row.invoiceNumber ?? row.externalDocumentId ?? row.id}</p>
+                  <p className="mt-2 font-semibold">{row.invoiceNumber ?? (row.externalDocumentId?.startsWith("MREQ:") ? null : row.externalDocumentId) ?? row.id}</p>
                   <p className="text-sm text-[#65705f]">
                     {row.warehouse.name} · {row.supplier?.name ?? "Tedarikçi yok"} · {row.purchaseOrder?.orderNumber ?? "PO bağlantısı yok"} · Kalem: {row.items.length}
                   </p>
