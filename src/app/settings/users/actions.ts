@@ -8,6 +8,7 @@ import { z } from "zod";
 import { audit, requirePermission } from "@/lib/auth";
 import { withNonHotelMainBranchWhere } from "@/lib/branch-visibility";
 import { hashPassword } from "@/lib/password";
+import { MAX_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { userSchema } from "@/lib/validations/user";
@@ -176,8 +177,8 @@ export async function resetPassword(id: string, formData: FormData) {
   const actor = await requirePermission("users");
   const password = String(formData.get("password") ?? "");
 
-  if (password.length < 10) {
-    throw new Error("Şifre en az 10 karakter olmalıdır.");
+  if (password.length < 10 || password.length > MAX_PASSWORD_LENGTH) {
+    throw new Error(`Şifre 10 ile ${MAX_PASSWORD_LENGTH} karakter arasında olmalıdır.`);
   }
 
   await prisma.user.update({
@@ -192,8 +193,8 @@ export async function resetPasswordWithState(id: string, _state: PasswordResetSt
   try {
     const password = String(formData.get("password") ?? "");
 
-    if (password.length < 10) {
-      return { success: false, message: "Şifre en az 10 karakter olmalıdır." };
+    if (password.length < 10 || password.length > MAX_PASSWORD_LENGTH) {
+      return { success: false, message: `Şifre 10 ile ${MAX_PASSWORD_LENGTH} karakter arasında olmalıdır.` };
     }
 
     await resetPassword(id, formData);
