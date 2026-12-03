@@ -13,6 +13,7 @@ import {
 } from "@/lib/academy-lms";
 import { AcademyService } from "@/lib/academy-service";
 import { requirePermission, requireUser } from "@/lib/auth";
+import { academyProgramScope } from "@/lib/academy-access";
 import { accessibleBranchIds } from "@/lib/branch-access";
 import { prisma } from "@/lib/prisma";
 import { storage } from "@/lib/storage";
@@ -435,10 +436,10 @@ async function attachOptionalMedia(programId: string, formData: FormData, userId
 }
 
 export async function recordLessonProgress(input: { lessonId: string; progressPercentage: number; watchedSeconds: number; lastPositionSeconds: number; completed?: boolean }) {
-  const user = await requireUser();
+  const user = await requirePermission("academy.view");
   const branchIds = await accessibleBranchIds(user.id, user.role);
-  const lesson = await prisma.trainingLesson.findUnique({
-    where: { id: input.lessonId },
+  const lesson = await prisma.trainingLesson.findFirst({
+    where: { id: input.lessonId, module: { program: academyProgramScope(user.id, user.role, branchIds) } },
     include: { module: { select: { programId: true, program: { select: { version: true } } } } },
   });
   if (!lesson) return { success: false };
@@ -451,10 +452,7 @@ export async function recordLessonProgress(input: { lessonId: string; progressPe
       where: {
         programId: lesson.module.programId,
         programVersion: lesson.module.program.version,
-        OR: [
-          { userId: user.id },
-          ...(branchIds?.length ? [{ branchId: { in: branchIds } }] : []),
-        ],
+        userId: user.id,
       },
       orderBy: { assignedAt: "desc" },
     });

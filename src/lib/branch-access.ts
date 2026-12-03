@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 
-import { currentUser, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 const scopedRoles = new Set(["BRANCH_OWNER", "BRANCH_MANAGER"]);
@@ -22,8 +22,8 @@ export async function accessibleBranchIds(userId?: string, role?: string) {
 }
 
 export async function branchScopeWhere(): Promise<Prisma.BranchWhereInput> {
-  const user = await currentUser();
-  if (!user || !isBranchScopedRole(user.role)) return {};
+  const user = await requireUser();
+  if (!isBranchScopedRole(user.role)) return {};
   const ids = await accessibleBranchIds(user.id, user.role);
 
   return { id: { in: ids ?? [] } };

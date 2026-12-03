@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { requirePermission } from "@/lib/auth";
+import { apiAuthorization } from "@/lib/api-authorization";
 import { documentResponseHeaders } from "@/lib/document-response";
 import { prisma } from "@/lib/prisma";
 import { storage } from "@/lib/storage";
@@ -7,7 +7,8 @@ import { storage } from "@/lib/storage";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("documents");
+  const access = await apiAuthorization("documents");
+  if (access.response) return access.response;
   const { id } = await params;
   const document = await prisma.document.findUnique({ where: { id } });
   if (!document) return new Response("Dosya bulunamadı.", { status: 404 });

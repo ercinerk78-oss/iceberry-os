@@ -11,6 +11,7 @@ import { DOCUMENT_TYPES, documentTypeLabel, formatFileSize } from "@/lib/documen
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { containsInsensitive } from "@/lib/search";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,8 @@ const DOCUMENT_LIST_LIMIT = 250;
 const get = (params: Params, key: string) => (typeof params[key] === "string" ? params[key] as string : "");
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  await requirePermission("documents");
+  const user = await requirePermission("documents");
+  const canManage = hasPermission(user.role, "documents.manage", user.permissions);
   const params = await searchParams;
   const q = get(params, "q");
   const type = get(params, "type");
@@ -116,9 +118,9 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                       <div className="flex gap-2">
                         <Button asChild size="sm" variant="outline"><a href={`/api/documents/${document.id}`} target="_blank" rel="noreferrer"><Eye />Görüntüle</a></Button>
                         <Button asChild size="sm" variant="outline"><a href={`/api/documents/${document.id}?download=1`}><Download />İndir</a></Button>
-                        <form action={(document.archivedAt ? restoreDocument : archiveDocument).bind(null, document.id)}>
+                        {canManage && <form action={(document.archivedAt ? restoreDocument : archiveDocument).bind(null, document.id)}>
                           <Button size="sm" variant="outline">{document.archivedAt ? <RotateCcw /> : <Archive />}{document.archivedAt ? "Geri Al" : "Arşivle"}</Button>
-                        </form>
+                        </form>}
                       </div>
                     </td>
                   </tr>

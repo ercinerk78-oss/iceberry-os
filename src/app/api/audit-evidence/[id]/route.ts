@@ -1,13 +1,18 @@
 import { NextRequest } from "next/server";
 
-import { requireBranchOperationAccess } from "@/lib/operations/access";
+import { apiAuthorization } from "@/lib/api-authorization";
+import { accessibleBranchIds } from "@/lib/branch-access";
+import { documentResponseHeaders } from "@/lib/document-response";
 import { prisma } from "@/lib/prisma";
 import { storage } from "@/lib/storage";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const access = await apiAuthorization("operations");
+  if (access.response) return access.response;
+  const branchIds = await accessibleBranchIds(access.user.id, access.user.role);
   const { id } = await params;
-  const evidence = await prisma.auditEvidence.findUnique({
-    where: { id },
+  const evidence = await prisma.auditEvidence.findFirst({
+    where: { id, ...(branchIds === null ? {} : { audit: { branchId: { in: branchIds } } }) },
     select: {
       documentId: true,
       audit: { select: { branchId: true } },
@@ -15,23 +20,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   });
 
   if (!evidence?.documentId) return new Response("Fotoğraf bulunamadı.", { status: 404 });
-  await requireBranchOperationAccess(evidence.audit.branchId);
-
   const document = await prisma.document.findUnique({ where: { id: evidence.documentId } });
-  if (!document) return new Response("Fotoğraf bulunamadı.", { status: 404 });
+  if (!document || (document.branchId && document.branchId !== evidence.audit.branchId)) return new Response("Fotoğraf bulunamadı.", { status: 404 });
 
   try {
     const data = await storage.read(document.filePath);
     const download = request.nextUrl.searchParams.get("download") === "1";
-    const safeName = document.originalFileName.replace(/[\r\n"]/g, "_");
 
     return new Response(new Uint8Array(data), {
-      headers: {
-        "Content-Type": document.mimeType,
-        "Content-Length": String(document.fileSize),
-        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(document.originalFileName)}`,
-        "Cache-Control": "private, no-store",
-      },
+      headers: documentResponseHeaders(document.originalFileName, document.mimeType, data.length, download),
     });
   } catch {
     return new Response("Fiziksel fotoğraf bulunamadı.", { status: 404 });

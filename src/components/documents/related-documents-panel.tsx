@@ -7,6 +7,7 @@ import { archiveDocument, uploadRelatedDocuments, type DocumentActionState } fro
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { documentTypeLabel, formatFileSize, type DocumentType } from "@/lib/documents";
+import { useDocumentManagement } from "@/components/documents/document-permissions";
 
 type Doc = {
   id: string;
@@ -35,14 +36,15 @@ export function RelatedDocumentsPanel({
   documents: Doc[];
   fixedType?: DocumentType;
 }) {
+  const canManage = useDocumentManagement();
   const options = relation === "opening" ? openingTypes : standard;
   const [type, setType] = useState<DocumentType>(fixedType ?? options[0]);
   const [state, action, pending] = useActionState(uploadRelatedDocuments.bind(null, relation, relationId, type), initial);
   const visible = documents.filter((document) => !document.archivedAt && (fixedType ? document.documentType === fixedType : true));
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[340px_1fr]">
-      <form action={action} className="space-y-4 rounded-lg border bg-[#f8faf6] p-4">
+    <div className={`grid gap-5 ${canManage ? "xl:grid-cols-[340px_1fr]" : ""}`}>
+      {canManage && <form action={action} className="space-y-4 rounded-lg border bg-[#f8faf6] p-4">
         <h3 className="font-semibold">{fixedType ? "Yeni Versiyon Yükle" : "Doküman Yükle"}</h3>
         {!fixedType ? (
           <label className="grid gap-2 text-sm font-medium">
@@ -73,7 +75,7 @@ export function RelatedDocumentsPanel({
         </label>
         {state.message ? <p className={`rounded-lg p-3 text-sm ${state.success ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{state.message}</p> : null}
         <Button disabled={pending} className="w-full"><Upload />{pending ? "Yükleniyor..." : "Yükle"}</Button>
-      </form>
+      </form>}
 
       <div className="space-y-3">
         {visible.map((document) => (
@@ -94,9 +96,9 @@ export function RelatedDocumentsPanel({
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline"><a href={`/api/documents/${document.id}`} target="_blank" rel="noreferrer"><Eye />Görüntüle</a></Button>
                 <Button asChild size="sm" variant="outline"><a href={`/api/documents/${document.id}?download=1`}><Download />İndir</a></Button>
-                <form action={archiveDocument.bind(null, document.id)}>
+                {canManage && <form action={archiveDocument.bind(null, document.id)}>
                   <Button size="sm" variant="outline"><Archive />Arşivle</Button>
-                </form>
+                </form>}
               </div>
             </div>
           </article>

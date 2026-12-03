@@ -5,10 +5,11 @@ import { AppShell } from "@/components/app-shell";
 import { AcademyLmsClient } from "@/components/academy/academy-lms-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requireUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
+import { academyProgramScope } from "@/lib/academy-access";
 import { accessibleBranchIds, isBranchScopedRole } from "@/lib/branch-access";
 import { withNonHotelMainBranchWhere } from "@/lib/branch-visibility";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +17,12 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function AcademyPage({ searchParams }: { searchParams: SearchParams }) {
-  const user = await requireUser();
+  const user = await requirePermission("academy.view");
   const canManage = hasPermission(user.role, "academy.manage", user.permissions);
   const canAssign = hasPermission(user.role, "academy.assign", user.permissions);
   const filters = normalizeFilters(await searchParams);
 
-  const data = await loadAcademyData(user.id, filters);
+  const data = await loadAcademyData(user, filters);
 
   return (
     <AppShell
@@ -66,26 +67,15 @@ function normalizeFilters(params: Record<string, string | string[] | undefined>)
   };
 }
 
-async function loadAcademyData(userId: string, filters: ReturnType<typeof normalizeFilters>) {
+async function loadAcademyData(user: { id: string; role: string; permissions: Permission[] }, filters: ReturnType<typeof normalizeFilters>) {
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-    const branchScoped = isBranchScopedRole(user?.role ?? "");
-    const branchIds = branchScoped ? await accessibleBranchIds(userId, user?.role ?? "") : null;
+    const userId = user.id;
+    const branchScoped = isBranchScopedRole(user.role);
+    const canAssign = hasPermission(user.role, "academy.assign", user.permissions);
+    const branchIds = branchScoped ? await accessibleBranchIds(userId, user.role) : null;
+    const scope = academyProgramScope(userId, user.role, branchIds);
     const where: Prisma.TrainingProgramWhereInput = {
-      archivedAt: null,
-      ...(branchScoped
-        ? {
-            status: "PUBLISHED",
-            assignments: {
-              some: {
-                OR: [
-                  { userId },
-                  ...(branchIds?.length ? [{ branchId: { in: branchIds } }] : []),
-                ],
-              },
-            },
-          }
-        : {}),
+      ...scope,
       ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
       ...(filters.mediaType ? { mediaAssets: { some: { mediaType: filters.mediaType, archivedAt: null } } } : {}),
       ...(filters.tag ? { tags: { contains: filters.tag, mode: "insensitive" } } : {}),
@@ -105,6 +95,7 @@ async function loadAcademyData(userId: string, filters: ReturnType<typeof normal
 
     const assignmentWhere: Prisma.TrainingAssignmentWhereInput = branchScoped
       ? {
+          program: scope,
           OR: [
             { userId },
             ...(branchIds?.length ? [{ branchId: { in: branchIds } }] : []),
@@ -134,18 +125,18 @@ async function loadAcademyData(userId: string, filters: ReturnType<typeof normal
               },
             },
           },
-          _count: { select: { assignments: true } },
+          _count: { select: { assignments: branchScoped ? { where: assignmentWhere } : true } },
         },
         orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
         take: 60,
       }),
       prisma.trainingCategory.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { sortOrder: "asc" } }),
-      prisma.user.findMany({ where: { isActive: true, archivedAt: null }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" }, take: 100 }),
-      prisma.branch.findMany({ where: withNonHotelMainBranchWhere({ archivedAt: null }), select: { id: true, branchName: true, city: true }, orderBy: { branchName: "asc" }, take: 100 }),
-      prisma.trainingProgram.count({ where: { archivedAt: null } }),
-      prisma.trainingProgram.count({ where: { archivedAt: null, status: "PUBLISHED" } }),
-      prisma.academyMediaAsset.count({ where: { archivedAt: null } }),
-      prisma.academyMediaAsset.aggregate({ where: { archivedAt: null, mediaType: { in: ["VIDEO", "YOUTUBE", "VIMEO"] } }, _sum: { durationSeconds: true } }),
+      canAssign ? prisma.user.findMany({ where: { isActive: true, archivedAt: null }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" }, take: 100 }) : Promise.resolve([]),
+      canAssign ? prisma.branch.findMany({ where: withNonHotelMainBranchWhere({ archivedAt: null }), select: { id: true, branchName: true, city: true }, orderBy: { branchName: "asc" }, take: 100 }) : Promise.resolve([]),
+      prisma.trainingProgram.count({ where: scope }),
+      prisma.trainingProgram.count({ where: { ...scope, status: "PUBLISHED" } }),
+      prisma.academyMediaAsset.count({ where: { archivedAt: null, program: scope } }),
+      prisma.academyMediaAsset.aggregate({ where: { archivedAt: null, program: scope, mediaType: { in: ["VIDEO", "YOUTUBE", "VIMEO"] } }, _sum: { durationSeconds: true } }),
       prisma.trainingAssignment.findMany({
         where: assignmentWhere,
         include: {
@@ -159,7 +150,7 @@ async function loadAcademyData(userId: string, filters: ReturnType<typeof normal
     const programIds = programs.map((program) => program.id);
     const progressRows = programIds.length
       ? await prisma.lessonProgress.findMany({
-          where: { lesson: { module: { programId: { in: programIds } } } },
+          where: { lesson: { module: { programId: { in: programIds } } }, ...(branchScoped ? { assignment: assignmentWhere } : {}) },
           select: {
             userId: true,
             status: true,

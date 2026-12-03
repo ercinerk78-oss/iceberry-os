@@ -13,6 +13,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { DocumentPermissionsProvider } from "@/components/documents/document-permissions";
+import { hasPermission } from "@/lib/permissions";
 import { getTranslations } from "@/lib/i18n/server";
 import { visibleNavigationForRole } from "@/lib/navigation";
 
@@ -125,7 +127,7 @@ export async function AppShell({
             </div>
           </header>
 
-          <div className="p-4 md:p-8">{children}</div>
+          <div className="p-4 md:p-8"><DocumentPermissionsProvider canManage={hasPermission(user.role, "documents", user.permissions) && hasPermission(user.role, "documents.manage", user.permissions)}>{children}</DocumentPermissionsProvider></div>
         </section>
       </div>
     </main>

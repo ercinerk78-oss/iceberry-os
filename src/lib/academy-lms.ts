@@ -71,9 +71,11 @@ export function lessonTypeFromMediaType(mediaType: string): TrainingLessonType {
 
 export function sourceTypeFromUrl(url: string) {
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    if (host.includes("youtube.com") || host.includes("youtu.be")) return "YOUTUBE";
-    if (host.includes("vimeo.com")) return "VIMEO";
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") return "YOUTUBE";
+    if (host === "vimeo.com" || host.endsWith(".vimeo.com")) return "VIMEO";
     return null;
   } catch {
     return null;

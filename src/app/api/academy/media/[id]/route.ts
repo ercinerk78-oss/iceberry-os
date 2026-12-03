@@ -1,19 +1,27 @@
 import { NextRequest } from "next/server";
 
-import { requirePermission } from "@/lib/auth";
+import { apiAuthorization } from "@/lib/api-authorization";
 import { prisma } from "@/lib/prisma";
 import { storage } from "@/lib/storage";
+import { accessibleBranchIds } from "@/lib/branch-access";
+import { academyProgramScope } from "@/lib/academy-access";
+import { sourceTypeFromUrl } from "@/lib/academy-lms";
+import { documentResponseHeaders } from "@/lib/document-response";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("academy.view");
+  const access = await apiAuthorization("academy.view");
+  if (access.response) return access.response;
+  const user = access.user;
   const { id } = await params;
-  const media = await prisma.academyMediaAsset.findFirst({ where: { id, archivedAt: null } });
+  const branchIds = await accessibleBranchIds(user.id, user.role);
+  const media = await prisma.academyMediaAsset.findFirst({ where: { id, archivedAt: null, program: academyProgramScope(user.id, user.role, branchIds) } });
   if (!media) return new Response("Eğitim içeriği bulunamadı.", { status: 404 });
 
   if (media.sourceType === "YOUTUBE" || media.sourceType === "VIMEO") {
-    return Response.redirect(media.fileUrl || "/", 302);
+    if (!media.fileUrl || sourceTypeFromUrl(media.fileUrl) !== media.sourceType) return new Response("Geçersiz eğitim bağlantısı.", { status: 404 });
+    return new Response(null, { status: 302, headers: { Location: media.fileUrl, "Cache-Control": "private, no-store" } });
   }
 
   if (!media.filePath) return new Response("Dosya bağlantısı bulunamadı.", { status: 404 });
@@ -22,18 +30,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const data = await storage.read(media.filePath);
     const download = request.nextUrl.searchParams.get("download") === "1";
     const originalName = media.originalFileName || media.fileName || `${media.title}.bin`;
-    const safeName = originalName.replace(/[\r\n"]/g, "_");
-
+    const headers = documentResponseHeaders(originalName, media.mimeType || "application/octet-stream", data.length, download);
+    if (media.mimeType?.startsWith("video/") || media.mimeType?.startsWith("audio/")) {
+      headers.set("Content-Type", media.mimeType);
+      if (!download) headers.set("Content-Disposition", headers.get("Content-Disposition")!.replace("attachment;", "inline;"));
+    }
     return new Response(new Uint8Array(data), {
-      headers: {
-        "Content-Type": media.mimeType || "application/octet-stream",
-        "Content-Length": media.fileSize ? String(media.fileSize) : String(data.length),
-        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(originalName)}`,
-        "Cache-Control": "private, no-store",
-      },
+      headers,
     });
-  } catch (error) {
-    console.error("[academy] media read failed", { id: media.id, error });
+  } catch {
+    console.error("[academy] media read failed", { id: media.id });
     return new Response("Fiziksel dosya bulunamadı.", { status: 404 });
   }
 }

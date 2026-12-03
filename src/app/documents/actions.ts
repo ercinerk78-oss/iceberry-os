@@ -42,6 +42,7 @@ function refresh(candidateId?: string | null) {
 
 export async function uploadCandidateDocuments(candidateId: string, requestedType: DocumentType, _state: DocumentActionState, formData: FormData): Promise<DocumentActionState> {
   await requirePermission("documents");
+  await requirePermission("documents.manage");
   const candidate = await prisma.franchiseCandidate.findFirst({ where: { id: candidateId, archivedAt: null }, select: { id: true } });
   if (!candidate) return { success: false, message: "Franchise adayı bulunamadı." };
   if (!["LOCATION_ANALYSIS_PDF", "LOCATION_ANALYSIS_VISUAL"].includes(requestedType)) return { success: false, message: "Geçersiz doküman türü." };
@@ -77,6 +78,7 @@ export async function uploadCandidateDocuments(candidateId: string, requestedTyp
 
 export async function uploadRelatedDocuments(relation: "franchisee" | "branch" | "opening", relationId: string, requestedType: DocumentType, _state: DocumentActionState, formData: FormData): Promise<DocumentActionState> {
   await requirePermission("documents");
+  await requirePermission("documents.manage");
   const allowed: DocumentType[] = ["FRANCHISE_AGREEMENT", "LEASE_DOCUMENT", "COMPANY_DOCUMENT", "BRANCH_DEVELOPMENT_STRATEGY", "ARCHITECTURAL_PROJECT", "MALL_APPROVAL", "MUNICIPAL_DOCUMENT", "PRODUCTION_FILE", "SHIPMENT_DOCUMENT", "TRAINING_DOCUMENT", "OPENING_VISUAL", "OTHER"];
   if (!allowed.includes(requestedType)) return { success: false, message: "Geçersiz doküman türü." };
 
@@ -126,6 +128,8 @@ export async function uploadRelatedDocuments(relation: "franchisee" | "branch" |
 }
 
 export async function archiveDocument(documentId: string, formData: FormData) {
+  await requirePermission("documents");
+  await requirePermission("documents.manage");
   void formData;
   const document = await prisma.document.findUnique({ where: { id: documentId } });
   if (!document) return;
@@ -134,6 +138,8 @@ export async function archiveDocument(documentId: string, formData: FormData) {
 }
 
 export async function restoreDocument(documentId: string, formData: FormData) {
+  await requirePermission("documents");
+  await requirePermission("documents.manage");
   void formData;
   const document = await prisma.document.findUnique({ where: { id: documentId } });
   if (!document) return;
@@ -142,6 +148,8 @@ export async function restoreDocument(documentId: string, formData: FormData) {
 }
 
 export async function toggleDocumentShared(documentId: string, formData: FormData) {
+  await requirePermission("documents");
+  await requirePermission("documents.manage");
   void formData;
   const document = await prisma.document.findUnique({ where: { id: documentId } });
   if (!document) return;
