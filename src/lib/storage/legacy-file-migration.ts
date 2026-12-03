@@ -38,7 +38,7 @@ export async function legacyFileInventory() {
   const referencedSources = new Set(references.map(row => row.url));
   const pending = objects.filter(blob => referencedSources.has(blob.url) || !completedSources.has(sourceId(blob.url)));
   if (references.some(row => !objects.some(blob => blob.url === row.url))) throw new Error("Kayıtlı dosyalardan biri kaynak alanda bulunamadı.");
-  return { stores, references, pending, fileCount: pending.length, recordCount: references.length, publicCopyCount: objects.length };
+  return { stores, references, pending, objects, fileCount: pending.length, recordCount: references.length, publicCopyCount: objects.length };
 }
 
 export async function migrateLegacyFileBatch(userId: string) {

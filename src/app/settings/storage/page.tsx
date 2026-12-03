@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/app-shell";
 import { requirePermission } from "@/lib/auth";
-import { StorageCheckForm, StorageMigrationForm } from "./storage-check-form";
+import { StorageCheckForm, StorageMigrationForm, StorageCleanupForm, StoragePublicVerificationForm } from "./storage-check-form";
 import { legacyFileInventory } from "@/lib/storage/legacy-file-migration";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,8 @@ export default async function StorageSettingsPage() {
         <p>Kalan dosya: {inventory.fileCount} · Bağlı kayıt: {inventory.recordCount}</p>
         <p>Eski alanda tutulan açık kopya: {inventory.publicCopyCount}</p>
         <StorageMigrationForm remaining={inventory.fileCount} />
+        <StorageCleanupForm remaining={inventory.publicCopyCount} blocked={inventory.fileCount > 0 || inventory.recordCount > 0 || inventory.publicCopyCount > 27} />
+        <StoragePublicVerificationForm />
       </section> : null}
     </div>
   </AppShell>;

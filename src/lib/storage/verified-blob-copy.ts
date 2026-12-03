@@ -6,7 +6,7 @@ const provider = { fetch, get, put };
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const maximumBytes = 64 * 1024 * 1024;
 
-async function boundedBytes(response: Response, limit: number) {
+export async function boundedBytes(response: Response, limit: number) {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks: Buffer[] = [];
