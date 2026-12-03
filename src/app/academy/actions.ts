@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -97,7 +98,7 @@ export async function createTrainingProgram(_: AcademyState, formData: FormData)
     revalidatePath("/academy");
     return { success: true, message: "Eğitim programı oluşturuldu." };
   } catch (error) {
-    console.error("[academy] create program failed", error);
+    reportError("ACADEMY_CREATE_PROGRAM_FAILED", error);
     return { success: false, message: "Eğitim programı oluşturulamadı. Kod daha önce kullanılmış olabilir." };
   }
 }
@@ -128,7 +129,7 @@ export async function updateTrainingProgram(programId: string, _: AcademyState, 
     revalidatePath("/academy");
     return { success: true, message: "Eğitim güncellendi." };
   } catch (error) {
-    console.error("[academy] update program failed", error);
+    reportError("ACADEMY_UPDATE_PROGRAM_FAILED", error);
     return { success: false, message: "Eğitim güncellenemedi. Kod daha önce kullanılmış olabilir." };
   }
 }
@@ -259,7 +260,7 @@ export async function addAcademyMediaFiles(_: AcademyState, formData: FormData):
     return { success: true, message: "Eğitim içerikleri yüklendi." };
   } catch (error) {
     await Promise.all(uploaded.map((item) => storage.remove(item.stored.filePath)));
-    console.error("[academy] media upload failed", error);
+    reportError("ACADEMY_MEDIA_UPLOAD_FAILED", error);
     return { success: false, message: error instanceof Error ? error.message : "Eğitim içeriği yüklenemedi." };
   }
 }
@@ -317,7 +318,7 @@ export async function addAcademyMediaLink(_: AcademyState, formData: FormData): 
     revalidatePath("/academy");
     return { success: true, message: "Video linki eğitime eklendi." };
   } catch (error) {
-    console.error("[academy] media link failed", error);
+    reportError("ACADEMY_MEDIA_LINK_FAILED", error);
     return { success: false, message: error instanceof Error ? error.message : "Video linki eklenemedi." };
   }
 }
@@ -578,7 +579,7 @@ export async function assignTraining(_: AcademyState, formData: FormData): Promi
     revalidatePath("/academy");
     return { success: true, message: "Eğitim ataması oluşturuldu." };
   } catch (error) {
-    console.error("[academy] assign failed", error);
+    reportError("ACADEMY_ASSIGN_FAILED", error);
     return { success: false, message: "Eğitim ataması oluşturulamadı." };
   }
 }

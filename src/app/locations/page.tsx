@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import Link from "next/link";
 import type { CandidateLocation, CandidateLocationDocument, Prisma } from "@prisma/client";
 import { FileText, Grid2X2, ListFilter, MapPinned, Plus, Search } from "lucide-react";
@@ -274,7 +275,7 @@ async function loadLocationsData(where: Prisma.CandidateLocationWhereInput) {
 
     return { locations, totals, cities, setupError: null };
   } catch (error) {
-    console.error("[locations] page data load failed", error);
+    reportError("LOCATIONS_PAGE_DATA_LOAD_FAILED", error);
     return { ...emptyData, setupError: "LOCATIONS_DATA_LOAD_FAILED" };
   }
 }

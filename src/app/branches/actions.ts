@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 
 import { audit, requirePermission } from "@/lib/auth";
@@ -115,7 +116,7 @@ async function createTimelineEvent(data: {
   try {
     await prisma.branchTimelineEvent.create({ data });
   } catch (error) {
-    console.warn("[branches] BranchTimelineEvent kaydedilemedi.", error);
+    reportError("BRANCHES_BRANCHTIMELINEEVENT_KAYDEDILEMEDI", error);
   }
 }
 

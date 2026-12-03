@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 
 import { activeLeadWhere } from "@/lib/active-records";
@@ -188,7 +189,7 @@ export async function archiveLeadWithReason(leadId: string, _: LeadActionState, 
 
     return { success: true, message: "Kayıt aday listesinden kaldırıldı." };
   } catch (error) {
-    console.error("[leads] archive failed", error);
+    reportError("LEADS_ARCHIVE_FAILED", error);
     return { success: false, message: "Kayıt silinemedi. Lütfen tekrar deneyin." };
   }
 }

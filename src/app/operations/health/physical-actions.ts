@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -44,7 +45,7 @@ export async function physicalHealthAction(_state: { message: string }, form: Fo
     revalidatePath("/operations/health");
     return { message: form.get("intent") === "approve" ? "Denetim onaylandı." : "Denetim kaydedildi; merkez onayı bekliyor." };
   } catch (error) {
-    console.error("HEALTH_PHYSICAL_AUDIT_FAILED", { branchId, error: error instanceof Error ? error.name : "Unknown" });
+    reportError("HEALTH_PHYSICAL_AUDIT_FAILED", error);
     return { message: error instanceof HealthAuditError ? error.message : "İşlem tamamlanamadı. Rapor daha önce kullanılmış olabilir; bağlantıyı ve veritabanı güncellemesini kontrol edin." };
   }
 }

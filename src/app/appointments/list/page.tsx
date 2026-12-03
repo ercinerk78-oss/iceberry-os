@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import Link from "next/link";
 import { CalendarClock, PhoneCall, RotateCcw, XCircle } from "lucide-react";
 import type { Prisma } from "@prisma/client";
@@ -44,7 +45,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
     orderBy: { appointmentDate: "asc" },
     take: APPOINTMENT_LIST_LIMIT,
   }).catch((error) => {
-    console.error("Appointments list fallback", error);
+    reportError("APPOINTMENTS_LIST_FALLBACK", error);
     return [];
   });
 

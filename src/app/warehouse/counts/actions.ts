@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -13,7 +14,7 @@ export async function countCommand(data: FormData): Promise<{ id?: string; error
     revalidatePath("/warehouse/counts");
     return { id };
   } catch (error) {
-    console.error("Stock count command failed", error);
+    reportError("STOCK_COUNT_COMMAND_FAILED", error);
     if (error instanceof ZodError) return { error: "Geçerli bir ürün ve sıfır veya daha büyük bir miktar girin." };
     return { error: error instanceof Error && !("code" in error) && !error.message.includes("prisma") ? error.message : "Sayım kaydedilemedi. Tekrar deneyin." };
   }

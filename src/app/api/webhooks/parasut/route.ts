@@ -1,36 +1,29 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-
 import { ParasutInvoiceService } from "@/lib/integrations/parasut/invoice-service";
 import type { ParasutInvoicePayload } from "@/lib/integrations/parasut/types";
+import { verifyParasutWebhookSignature } from "@/lib/integrations/parasut/webhook-signature";
+import { reportError } from "@/lib/error-reporting";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const raw = await request.text();
-  if (!verifySignature(raw, request.headers.get("x-parasut-signature"))) {
-    console.error("[Paraşüt Webhook] İmza doğrulanamadı.");
-    return Response.json({ ok: false, error: "invalid_signature" }, { status: 401 });
+  const secret = process.env.PARASUT_WEBHOOK_SECRET;
+  if (!secret?.trim()) {
+    const reference = reportError("PARASUT_WEBHOOK_CONFIGURATION_MISSING", undefined);
+    return Response.json({ ok: false, error: "webhook_not_configured", reference }, { status: 503 });
   }
-
+  let bodyRead = false;
   try {
-    console.log("[Paraşüt Webhook] Payload", raw);
+    const raw = await request.text();
+    bodyRead = true;
+    if (!verifyParasutWebhookSignature(raw, request.headers.get("x-parasut-signature"), secret)) {
+      const reference = reportError("PARASUT_WEBHOOK_SIGNATURE_REJECTED", undefined);
+      return Response.json({ ok: false, error: "invalid_signature", reference }, { status: 401 });
+    }
     const payload = JSON.parse(raw) as { eventId?: string; invoiceId?: string; invoice?: ParasutInvoicePayload; version?: string };
     await new ParasutInvoiceService().handleInvoiceWebhook(payload);
     return Response.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Paraşüt webhook işlenemedi.";
-    console.error("[Paraşüt Webhook] Hata", message);
-    return Response.json({ ok: false, error: message }, { status: 200 });
+    const reference = reportError(bodyRead ? "PARASUT_WEBHOOK_PROCESSING_FAILED" : "PARASUT_WEBHOOK_REQUEST_READ_FAILED", error);
+    return Response.json({ ok: false, error: "processing_failed", reference }, { status: bodyRead ? 200 : 500 });
   }
-}
-
-function verifySignature(raw: string, signature: string | null) {
-  const secret = process.env.PARASUT_WEBHOOK_SECRET;
-  if (!secret) return true;
-  if (!signature) return false;
-  const expected = createHmac("sha256", secret).update(raw).digest("hex");
-  const normalized = signature.replace(/^sha256=/, "");
-  const expectedBuffer = Buffer.from(expected);
-  const actualBuffer = Buffer.from(normalized);
-  return expectedBuffer.length === actualBuffer.length && timingSafeEqual(expectedBuffer, actualBuffer);
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { reportError as reportOperationalError } from "@/lib/error-reporting";
 import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
@@ -47,7 +48,7 @@ export default async function SupplyCompliancePage({ searchParams }: { searchPar
     try {
       report = await prisma.$transaction(tx => loadSupplyComplianceReport(tx, period, ids, query, now), { isolationLevel: "RepeatableRead", timeout: 60_000 });
     } catch (error) {
-      console.error("SUPPLY_COMPLIANCE_REPORT_FAILED", { error: error instanceof Error ? error.name : "Unknown" });
+      reportOperationalError("SUPPLY_COMPLIANCE_REPORT_FAILED", error);
       reportError = "Karşılaştırma hazırlanamadı. Dönemi ve veri bağlantısını kontrol edin.";
     }
   }

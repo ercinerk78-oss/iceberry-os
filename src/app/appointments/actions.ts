@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -223,7 +224,7 @@ export async function createLeadAppointment(
     refresh(lead.id);
     return { success: true, message: "Randevu oluşturuldu ve otomatik görev atandı." };
   } catch (error) {
-    console.error("Lead appointment create failed", error);
+    reportError("LEAD_APPOINTMENT_CREATE_FAILED", error);
     return { success: false, message: "Randevu oluşturulamadı." };
   }
 }
@@ -358,7 +359,7 @@ export async function createManualLeadFromAppointments(_: LeadActionState, formD
       linkLabel: result.appointmentId ? "Randevuları aç" : "Lead kaydını aç",
     };
   } catch (error) {
-    console.error("Manual lead appointment create failed", error);
+    reportError("MANUAL_LEAD_APPOINTMENT_CREATE_FAILED", error);
     return { success: false, message: "Manuel lead kaydedilemedi." };
   }
 }
@@ -436,7 +437,7 @@ export async function completeLeadAppointment(
       redirectHref: conversion.success && conversion.candidateId ? `/candidates/${conversion.candidateId}` : undefined,
     };
   } catch (error) {
-    console.error("Lead appointment complete failed", error);
+    reportError("LEAD_APPOINTMENT_COMPLETE_FAILED", error);
     return { success: false, message: "Randevu sonucu kaydedilemedi." };
   }
 }
@@ -506,7 +507,7 @@ export async function openCandidateFromCompletedAppointment(
     if (conversion.success && conversion.candidateId) revalidatePath(`/candidates/${conversion.candidateId}`);
     redirectHref = conversion.success && conversion.candidateId ? `/candidates/${conversion.candidateId}` : undefined;
   } catch (error) {
-    console.error("Open candidate from appointment failed", error);
+    reportError("OPEN_CANDIDATE_FROM_APPOINTMENT_FAILED", error);
     return { success: false, message: "Franchise adayı sayfası açılamadı." };
   }
 

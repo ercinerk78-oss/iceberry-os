@@ -1,5 +1,6 @@
 import { CalendarCheck2, LineChart, MessageSquareText, Star, Store, UsersRound } from "lucide-react";
 
+import { reportError } from "@/lib/error-reporting";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,7 +192,7 @@ async function safe<T>(promise: Promise<T>, fallback: T) {
   try {
     return await promise;
   } catch (error) {
-    console.error("[reports] metric fallback", error);
+    reportError("REPORTS_METRIC_FALLBACK", error);
     return fallback;
   }
 }

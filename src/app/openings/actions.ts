@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -129,7 +130,7 @@ export async function createOpening(_state: OpeningState, formData: FormData): P
     refresh(opening.id, branch.id);
     return { success: true, message: "Açılış projesi oluşturuldu.", id: opening.id };
   } catch (error) {
-    console.error("[openings] legacy create failed", error);
+    reportError("OPENINGS_LEGACY_CREATE_FAILED", error);
     return { success: false, message: "Açılış projesi oluşturulamadı." };
   }
 }
@@ -293,7 +294,7 @@ export async function saveOpeningMilestone(milestoneId: string, _: OpeningState,
     refresh(result.projectId, result.branchId);
     return { success: true, message: result.waiting ? "Aşama onaya gönderildi." : "Aşama tamamlandı." };
   } catch (error) {
-    console.error("[openings] Milestone save failed", error);
+    reportError("OPENINGS_MILESTONE_SAVE_FAILED", error);
     return { success: false, message: error instanceof Error ? error.message : "Aşama kaydedilemedi." };
   }
 }
@@ -378,7 +379,7 @@ export async function saveReadinessCheck(checkId: string, _: OpeningState, formD
     await updateReadinessCheck(checkId, formData);
     return { success: true, message: "Hazırlık kontrolü kaydedildi." };
   } catch (error) {
-    console.error("[openings] Readiness update failed", error);
+    reportError("OPENINGS_READINESS_UPDATE_FAILED", error);
     return { success: false, message: "Hazırlık kontrolü kaydedilemedi. Lütfen tekrar deneyin." };
   }
 }
@@ -410,7 +411,7 @@ export async function activateOpeningBranch(projectId: string, _: OpeningState, 
     await markProjectOpened(projectId, formData);
     return { success: true, message: "Açılış tamamlandı ve şube aktifleştirildi." };
   } catch (error) {
-    console.error("[openings] Branch activation failed", error);
+    reportError("OPENINGS_BRANCH_ACTIVATION_FAILED", error);
     return { success: false, message: error instanceof Error ? error.message : "Şube aktifleştirilemedi. Lütfen tekrar deneyin." };
   }
 }

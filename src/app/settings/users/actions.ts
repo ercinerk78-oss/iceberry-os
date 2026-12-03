@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -198,7 +199,7 @@ export async function resetPasswordWithState(id: string, _state: PasswordResetSt
     await resetPassword(id, formData);
     return { success: true, message: "Şifre başarıyla sıfırlandı." };
   } catch (error) {
-    console.error("Password reset failed", error);
+    reportError("PASSWORD_RESET_FAILED", error);
     return { success: false, message: "Şifre sıfırlanamadı. Yetki veya kullanıcı durumunu kontrol edin." };
   }
 }

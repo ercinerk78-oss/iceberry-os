@@ -1,6 +1,7 @@
 import { after, NextRequest } from "next/server";
 
 import { MetaLeadService, MetaWebhookError } from "@/lib/meta/meta-lead-service";
+import { reportError } from "@/lib/error-reporting";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
   const challenge = request.nextUrl.searchParams.get("hub.challenge");
 
   console.log("[Meta Webhook GET]", {
-    "hub.mode": mode,
+    isSubscribe: mode === "subscribe",
     hasVerifyToken: Boolean(verifyToken),
     hasChallenge: Boolean(challenge),
     env: "META_WEBHOOK_VERIFY_TOKEN",
@@ -42,8 +43,7 @@ export async function POST(request: NextRequest) {
     const signature = request.headers.get("x-hub-signature-256");
 
     console.log("[Meta Webhook POST] Request accepted", {
-      contentLength: request.headers.get("content-length"),
-      contentType: request.headers.get("content-type"),
+      isJson: request.headers.get("content-type")?.includes("application/json") === true,
       hasSignature: Boolean(signature),
       payloadBytes: Buffer.byteLength(raw, "utf8"),
     });
@@ -54,23 +54,13 @@ export async function POST(request: NextRequest) {
 
         console.log("[Meta Webhook POST] Background processing completed", result);
       } catch (error) {
-        console.error("[Meta Webhook POST] Background processing failed", {
-          message: error instanceof Error ? error.message : "Meta webhook işlenemedi.",
-          stack: error instanceof Error ? error.stack : undefined,
-          payloadBytes: Buffer.byteLength(raw, "utf8"),
-        });
+        reportError("META_WEBHOOK_BACKGROUND_FAILED", error);
       }
     });
 
     return Response.json({ received: true, queued: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Meta webhook işlenemedi.";
-
-    console.error("[Meta Webhook POST] Request read failed", {
-      message,
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    return Response.json({ received: true, queued: false, error: message });
+    const reference = reportError("META_WEBHOOK_REQUEST_READ_FAILED", error);
+    return Response.json({ received: true, queued: false, error: "Webhook okunamadı.", reference });
   }
 }

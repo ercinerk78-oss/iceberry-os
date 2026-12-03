@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +30,7 @@ export async function saveHealthDraftAction(_state: { message: string; version: 
     revalidatePath("/operations/health");
     return { message: period.trial ? "Deneme kaydı saklandı. Resmî dönem verilerinden ayrıdır." : "İki aylık değerlendirme taslağı kaydedildi.", version: saved.updatedAt.toISOString() };
   } catch (error) {
-    console.error("HEALTH_V4_DRAFT_SAVE_FAILED", { branchId, month, error: error instanceof Error ? error.name : "Unknown" });
+    reportError("HEALTH_V4_DRAFT_SAVE_FAILED", error);
     const message = error instanceof Error && /^(Bu değerlendirme kilitli|Kayıt başka bir işlemde|Gelecek ay|Geçerli bir değerlendirme)/.test(error.message) ? error.message : "Taslak kaydedilemedi. Veri bağlantısını ve gerekli veritabanı güncellemesini kontrol edin.";
     return { message, version };
   }

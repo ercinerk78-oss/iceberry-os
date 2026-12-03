@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned, type HandleUploadPresignedBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
@@ -55,7 +56,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json(response);
   } catch (error) {
-    console.error("[locations] blob upload token failed", error);
+    reportError("LOCATIONS_BLOB_UPLOAD_TOKEN_FAILED", error);
     return NextResponse.json({ error: "Dosya yükleme yetkisi oluşturulamadı." }, { status: 400 });
   }
 }

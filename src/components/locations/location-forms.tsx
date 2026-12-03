@@ -1,5 +1,6 @@
 "use client";
 
+import { reportError } from "@/lib/error-reporting";
 import type React from "react";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
@@ -147,7 +148,7 @@ export function LocationDocumentUpload({ locationId, access = "public" }: { loca
           setProgress(100);
         }
       } catch (error) {
-        console.error("[locations] client upload failed", error);
+        reportError("LOCATIONS_CLIENT_UPLOAD_FAILED", error);
         setState({ success: false, message: "Dosya yüklenemedi. Lütfen dosya boyutunu ve formatını kontrol edin." });
       }
     });

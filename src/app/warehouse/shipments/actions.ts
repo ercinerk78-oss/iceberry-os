@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { BACKORDER_REASONS } from "@/lib/backorders";
@@ -28,7 +29,7 @@ export async function createManualBackorder(_: BackorderState, formData: FormDat
     refresh();
     return { success: true, message: "Manuel eksik sevk kaydı eklendi." };
   } catch (error) {
-    console.error("[shipments] Manual backorder create failed", error);
+    reportError("SHIPMENTS_MANUAL_BACKORDER_CREATE_FAILED", error);
     return { success: false, message: "Eksik sevk kaydı eklenemedi." };
   }
 }
@@ -48,7 +49,7 @@ export async function completeManualBackorder(id: string, _: BackorderState, for
     refresh();
     return { success: true, message: "Eksik sevk tamamlandı." };
   } catch (error) {
-    console.error("[shipments] Backorder completion failed", error);
+    reportError("SHIPMENTS_BACKORDER_COMPLETION_FAILED", error);
     return { success: false, message: error instanceof Error ? error.message : "Kayıt tamamlanamadı." };
   }
 }

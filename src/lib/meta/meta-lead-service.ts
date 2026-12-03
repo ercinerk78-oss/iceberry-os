@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { reportError } from "@/lib/error-reporting";
 
 import { getMetaLead, verifyMetaSignature } from "./client";
 import { metaConfig } from "./config";
@@ -45,12 +46,12 @@ export class MetaLeadService {
 
     if (!metaConfig.enabled) {
       console.warn("[Meta Webhook POST] META_INTEGRATION_ENABLED true değil; lead yine de işlenecek.", {
-        META_INTEGRATION_ENABLED: process.env.META_INTEGRATION_ENABLED,
+        integrationEnabled: metaConfig.enabled,
       });
     }
 
     if (payload.object !== "page") {
-      console.warn("[Meta Webhook POST] Desteklenmeyen payload object", { object: payload.object });
+      console.warn("[Meta Webhook POST] Desteklenmeyen payload object", { isPage: false });
       await this.logWebhook({ payload, result: "IGNORED", error: `Desteklenmeyen Meta nesnesi: ${payload.object || "boş"}.` });
       await safeIntegrationLog("IGNORED", "UNSUPPORTED_OBJECT", `Desteklenmeyen Meta nesnesi: ${payload.object || "boş"}`, undefined, payload);
       return { received: true, processed: 0, failed: 0 };
@@ -100,8 +101,6 @@ export class MetaLeadService {
           leadgenId: metaLead.id,
           fieldCount: metaLead.field_data?.length || 0,
           formId: metaLead.form_id,
-          formName: metaLead.form_name,
-          campaignName: metaLead.campaign_name,
           platform: metaLead.platform,
         });
         const result = await syncMetaLead(metaLead);
@@ -130,14 +129,7 @@ export class MetaLeadService {
         failed++;
         const message = error instanceof Error ? error.message : "Meta lead işlenemedi.";
 
-        console.error("[Meta Webhook POST] Lead işlenemedi", {
-          entryId,
-          leadgenId,
-          formId: value.form_id,
-          reason: message,
-          hasPageAccessToken: Boolean(metaConfig.pageAccessToken),
-          integrationEnabled: metaConfig.enabled,
-        });
+        reportError("META_LEAD_PROCESSING_FAILED", error);
 
         await this.logWebhook({
           leadgenId,
@@ -172,12 +164,7 @@ export class MetaLeadService {
         },
       });
     } catch (error) {
-      console.error("[Meta Webhook Log] MetaWebhookLog yazılamadı", {
-        message: error instanceof Error ? error.message : "Bilinmeyen veritabanı hatası.",
-        payloadStored: false,
-        result: input.result,
-        leadgenId: input.leadgenId,
-      });
+      reportError("META_WEBHOOK_LOG_WRITE_FAILED", error);
     }
   }
 
@@ -216,13 +203,7 @@ async function safeIntegrationLog(
   try {
     await integrationLog(status, eventType, message, externalId, payload);
   } catch (error) {
-    console.error("[Meta IntegrationLog] Kayıt yazılamadı", {
-      status,
-      eventType,
-      externalId,
-      message,
-      error: error instanceof Error ? error.message : "Bilinmeyen veritabanı hatası.",
-    });
+    reportError("META_INTEGRATION_LOG_WRITE_FAILED", error);
   }
 }
 

@@ -1,4 +1,5 @@
 "use server";
+import { reportError } from "@/lib/error-reporting";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
@@ -16,7 +17,7 @@ export async function draftListCommand(raw: unknown) {
   } catch (error) {
     if (error instanceof ZodError) return { ok: false as const, error: "Geçerli bir durum ve sipariş seçin." };
     if (error instanceof DraftConflict || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034")) return { ok: false as const, error: "Sipariş başka bir işlemle güncellendi. Güncel listeyi açıp tekrar deneyin." };
-    console.error("Order draft list command failed", error);
+    reportError("ORDER_DRAFT_LIST_COMMAND_FAILED", error);
     return { ok: false as const, error: error instanceof Error && !("code" in error) ? error.message : "İşlem tamamlanamadı. Tekrar deneyin." };
   }
 }

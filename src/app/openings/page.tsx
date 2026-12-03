@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import Link from "next/link";
 import type React from "react";
 import type { Prisma } from "@prisma/client";
@@ -176,7 +177,7 @@ async function loadOpeningsData(where: Prisma.OpeningProjectWhereInput) {
 
     return { items, statusCounts, riskCounts, cities, legacyCount, setupError: null };
   } catch (error) {
-    console.error("[openings] page data load failed", error);
+    reportError("OPENINGS_PAGE_DATA_LOAD_FAILED", error);
     return { ...emptyOpeningsData, setupError: "OPENINGS_DATA_LOAD_FAILED" };
   }
 }

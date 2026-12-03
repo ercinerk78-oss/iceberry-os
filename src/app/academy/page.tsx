@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import type { Prisma } from "@prisma/client";
 
 import { ensureAcademyDefaults } from "@/app/academy/actions";
@@ -251,7 +252,7 @@ async function loadAcademyData(user: { id: string; role: string; permissions: Pe
       },
     };
   } catch (error) {
-    console.error("[academy] LMS data load failed", error);
+    reportError("ACADEMY_LMS_DATA_LOAD_FAILED", error);
     return {
       setupError: "ACADEMY_LMS_DATA_LOAD_FAILED",
       programs: [],

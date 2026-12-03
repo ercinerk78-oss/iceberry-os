@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { reportError } from "@/lib/error-reporting";
 import { HealthManualForm } from "@/components/operations/health-v4-manual-form";
 import { HealthPhysicalForm } from "@/components/operations/health-v4-physical-form";
 import { HealthSupplyCalculator } from "@/components/operations/health-v4-supply-calculator";
@@ -41,7 +42,7 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   let preview: Awaited<ReturnType<BranchHealthScoreService["monthlyDraftPreview"]>> | null = null;
   if (!error && branchId) {
     try { preview = await new BranchHealthScoreService().monthlyDraftPreview(branchId, month, ratio); } catch (cause) {
-      console.error("HEALTH_V4_PREVIEW_FAILED", { branchId, month, error: cause instanceof Error ? cause.name : "Unknown" });
+      reportError("HEALTH_V4_PREVIEW_FAILED", cause);
       error = cause instanceof Error && /^(İki aylık|Değerlendirme dönemi)/.test(cause.message) ? cause.message : "Önizleme hazırlanamadı. Dönemi ve veri bağlantısını kontrol edin; mevcut puanlar değiştirilmedi.";
     }
   }

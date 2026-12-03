@@ -1,6 +1,7 @@
 "use server";
 
 import { requirePermission } from "@/lib/auth";
+import { reportError } from "@/lib/error-reporting";
 import { checkPrivateStorage } from "@/lib/storage/private-storage-check";
 import { migrateLegacyFileBatch } from "@/lib/storage/legacy-file-migration";
 import { revalidatePath } from "next/cache";
@@ -15,7 +16,7 @@ export async function testPrivateStorage(): Promise<StorageCheckState> {
     const result = await checkPrivateStorage(process.env.BLOB_PRIVATE_STORE_ID || process.env.BLOB_PRIVATE_CANDIDATE_STORE_ID);
     return { ok: true, message: `Özel yükleme, yetkili indirme, içerik doğrulama ve dosyaya özel yükleme izni başarılı. Anonim erişim: ${result.anonymousStatus}. Geçici test dosyası kaldırıldı.` };
   } catch (error) {
-    console.error("[storage-check] Failed", { name: error instanceof Error ? error.name : "Unknown" });
+    reportError("STORAGE_CHECK_FAILED", error);
     return { ok: false, message: "Özel depolama testi başarısız. Bağlantı veya ortam yetkisi kontrol edilmeli; etkinleştirme yapılmamalı." };
   }
 }
@@ -29,8 +30,7 @@ export async function migrateLegacyFiles(): Promise<StorageCheckState> {
     revalidatePath("/documents");
     return { ok: true, message: `${result.migrated} dosya doğrulanarak taşındı. Kalan: ${result.remaining}. Eski açık kopyalar silinmedi.` };
   } catch (error) {
-    const reason = error instanceof Error ? error.message.replace(/https?:\/\/\S+/g, "[URL]").replace(/eyJ[A-Za-z0-9_.-]+|vercel_blob_[A-Za-z0-9_]+/g, "[REDACTED]") : "Unknown";
-    console.error("[storage-migration] Batch stopped", { name: error instanceof Error ? error.name : "Unknown", reason });
+    reportError("STORAGE_MIGRATION_STOPPED", error);
     revalidatePath("/settings/storage");
     return { ok: false, message: "Taşıma durduruldu. Tamamlanan dosyalar korunuyor; eski kopyalar silinmedi. Kayıt veya dosya doğrulaması incelenmeli." };
   }
@@ -45,8 +45,7 @@ export async function cleanupLegacyFiles(formData: FormData): Promise<StorageChe
     revalidatePath("/settings/storage");
     return { ok: true, message: `${result.removed} açık kopya kaldırıldı. Kalan açık kopya: ${result.remaining}. Özel dosyalar korunuyor.` };
   } catch (error) {
-    const reason = error instanceof Error ? error.message.replace(/https?:\/\/\S+/g, "[URL]").replace(/eyJ[A-Za-z0-9_.-]+|vercel_blob_[A-Za-z0-9_]+/g, "[REDACTED]") : "Unknown";
-    console.error("[storage-cleanup] Stopped", { name: error instanceof Error ? error.name : "Unknown", reason });
+    reportError("STORAGE_CLEANUP_STOPPED", error);
     revalidatePath("/settings/storage");
     return { ok: false, message: "Kaldırma durduruldu. Dosya içeriği, OS bağlantısı veya eşzamanlı değişiklik kontrolü incelenmeli; özel kopyalar korunuyor." };
   }

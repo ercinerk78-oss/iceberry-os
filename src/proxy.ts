@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { reportError } from "@/lib/error-reporting";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 import { authSecret } from "@/lib/auth-secret";
 
@@ -197,7 +198,7 @@ export async function proxy(request: NextRequest) {
       secret,
     ) : null;
   } catch (error) {
-    console.error("[proxy] Session validation failed", error);
+    reportError("PROXY_SESSION_VALIDATION_FAILED", error);
     return path === "/login" ? NextResponse.next() : loginRedirect(request);
   }
 

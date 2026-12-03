@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-reporting";
 import { AppShell } from "@/components/app-shell";
 import { OpeningForm } from "@/components/openings/opening-form";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,7 +57,7 @@ async function loadOpeningFormData() {
 
     return { branches, templates, users, setupError: null };
   } catch (error) {
-    console.error("[openings] new page data load failed", error);
+    reportError("OPENINGS_NEW_PAGE_DATA_LOAD_FAILED", error);
     return { branches: [], templates: [], users: [], setupError: "OPENING_FORM_DATA_LOAD_FAILED" };
   }
 }

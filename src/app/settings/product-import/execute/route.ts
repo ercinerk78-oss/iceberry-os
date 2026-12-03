@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       console.error("Product import database error", error.code);
       if (error.code === "P2028") {
-        console.error("Product import transaction timeout", error.meta?.error);
+        console.error("Product import transaction timeout", { code: error.code });
         return NextResponse.json({ error: "Veritabanı işlemi zaman aşımına uğradı ve geri alındı. Hiçbir toplu değişiklik uygulanmadı; yeniden önizleyin." }, { status: 409 });
       }
       return NextResponse.json({ error: "Veritabanı değişikliği tamamlanamadı; işlem geri alındı. Yeniden önizleyin." }, { status: 409 });

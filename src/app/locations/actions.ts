@@ -1,5 +1,6 @@
 "use server";
 
+import { reportError } from "@/lib/error-reporting";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -136,7 +137,7 @@ export async function createLocation(_: LocationActionState, formData: FormData)
 
     return { success: true, message: "Aday lokasyon oluşturuldu." };
   } catch (error) {
-    console.error("[locations] create failed", error);
+    reportError("LOCATIONS_CREATE_FAILED", error);
     return { success: false, message: "Lokasyon oluşturulamadı." };
   }
 }
@@ -158,7 +159,7 @@ export async function updateLocation(locationId: string, _: LocationActionState,
 
     return { success: true, message: "Lokasyon güncellendi." };
   } catch (error) {
-    console.error("[locations] update failed", error);
+    reportError("LOCATIONS_UPDATE_FAILED", error);
     return { success: false, message: "Lokasyon güncellenemedi." };
   }
 }
@@ -212,7 +213,7 @@ export async function uploadLocationDocuments(locationId: string, _: LocationAct
 
     return { success: true, message: `${files.length} dosya yüklendi.` };
   } catch (error) {
-    console.error("[locations] document upload failed", error);
+    reportError("LOCATIONS_DOCUMENT_UPLOAD_FAILED", error);
     await Promise.all(stored.map((file) => storage.remove(file.filePath)));
     return { success: false, message: "Dosyalar yüklenemedi." };
   }
@@ -250,7 +251,7 @@ export async function registerLocationDocumentUploads(locationId: string, payloa
 
     return { success: true, message: `${parsed.data.files.length} dosya yüklendi.` };
   } catch (error) {
-    console.error("[locations] blob document registration failed", error);
+    reportError("LOCATIONS_BLOB_DOCUMENT_REGISTRATION_FAILED", error);
     await Promise.all(parsed.data.files.map((file) => storage.remove(file.filePath)));
     return { success: false, message: "Dosyalar kaydedilemedi." };
   }
@@ -304,7 +305,7 @@ export async function linkLocationToLead(_: LocationActionState, formData: FormD
 
     return { success: true, message: "Lokasyon lead ile eşleştirildi." };
   } catch (error) {
-    console.error("[locations] link lead failed", error);
+    reportError("LOCATIONS_LINK_LEAD_FAILED", error);
     return { success: false, message: "Lokasyon lead ile eşleştirilemedi." };
   }
 }
@@ -355,7 +356,7 @@ export async function linkLocationToCandidate(_: LocationActionState, formData: 
 
     return { success: true, message: "Lokasyon adaya bağlandı." };
   } catch (error) {
-    console.error("[locations] link candidate failed", error);
+    reportError("LOCATIONS_LINK_CANDIDATE_FAILED", error);
     return { success: false, message: "Lokasyon adaya bağlanamadı." };
   }
 }
@@ -408,7 +409,7 @@ export async function updateLocationMatch(matchId: string, _: LocationActionStat
 
     return { success: true, message: "Eşleşme durumu güncellendi." };
   } catch (error) {
-    console.error("[locations] match update failed", error);
+    reportError("LOCATIONS_MATCH_UPDATE_FAILED", error);
     return { success: false, message: "Eşleşme durumu güncellenemedi." };
   }
 }
@@ -443,7 +444,7 @@ export async function updateCandidateLocationMatch(matchId: string, _: LocationA
 
     return { success: true, message: "Eşleşme durumu güncellendi." };
   } catch (error) {
-    console.error("[locations] candidate match update failed", error);
+    reportError("LOCATIONS_CANDIDATE_MATCH_UPDATE_FAILED", error);
     return { success: false, message: "Eşleşme durumu güncellenemedi." };
   }
 }

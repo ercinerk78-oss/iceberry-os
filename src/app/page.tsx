@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import { reportError } from "@/lib/error-reporting";
 import {
   CalendarCheck2,
   CalendarClock,
@@ -36,7 +37,7 @@ async function safe<T>(operation: Promise<T>, fallback: T) {
   try {
     return await operation;
   } catch (error) {
-    console.error("Dashboard metric fallback", error);
+    reportError("DASHBOARD_METRIC_FALLBACK", error);
     return fallback;
   }
 }
