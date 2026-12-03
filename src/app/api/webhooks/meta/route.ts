@@ -2,6 +2,8 @@ import { after, NextRequest } from "next/server";
 
 import { MetaLeadService, MetaWebhookError } from "@/lib/meta/meta-lead-service";
 import { reportError } from "@/lib/error-reporting";
+import { verifyMetaSignature } from "@/lib/meta/client";
+import { metaConfig } from "@/lib/meta/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +43,15 @@ export async function POST(request: NextRequest) {
   try {
     const raw = await request.text();
     const signature = request.headers.get("x-hub-signature-256");
+
+    if (!metaConfig.appSecret.trim()) {
+      const reference = reportError("META_WEBHOOK_CONFIGURATION_MISSING", new Error());
+      return Response.json({ error: "webhook_not_configured", reference }, { status: 503 });
+    }
+    if (!verifyMetaSignature(raw, signature)) {
+      const reference = reportError("META_WEBHOOK_SIGNATURE_REJECTED", new Error());
+      return Response.json({ error: "invalid_signature", reference }, { status: 401 });
+    }
 
     console.log("[Meta Webhook POST] Request accepted", {
       isJson: request.headers.get("content-type")?.includes("application/json") === true,

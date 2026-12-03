@@ -14,11 +14,11 @@ type MetaApiError = {
 };
 
 export function verifyMetaSignature(raw: string, signature: string | null) {
-  if (!metaConfig.appSecret) return !metaConfig.enabled;
-  if (!signature?.startsWith("sha256=")) return false;
+  if (!metaConfig.appSecret.trim()) return false;
+  if (!signature || !/^sha256=[a-fA-F0-9]{64}$/.test(signature)) return false;
 
   const expected = `sha256=${createHmac("sha256", metaConfig.appSecret).update(raw).digest("hex")}`;
-  const actualBuffer = Buffer.from(signature);
+  const actualBuffer = Buffer.from(signature.toLowerCase());
   const expectedBuffer = Buffer.from(expected);
 
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer);
