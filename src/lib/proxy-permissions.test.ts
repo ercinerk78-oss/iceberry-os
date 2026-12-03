@@ -39,3 +39,22 @@ test("signed sessions respect explicit role permissions at the request boundary"
     else process.env.AUTH_SECRET = oldSecret;
   }
 });
+
+test("missing or placeholder auth secret redirects protected requests without a server error", async () => {
+  const previous = process.env.AUTH_SECRET;
+  const fallback = "iceberry-development-secret-change-me";
+  const token = await createSessionToken({ userId: "test-only", role: "GENERAL_MANAGER", exp: Date.now() + 60_000 }, fallback);
+  try {
+    for (const value of [undefined, "", "   ", fallback]) {
+      if (value === undefined) delete process.env.AUTH_SECRET;
+      else process.env.AUTH_SECRET = value;
+      const response = await proxy(new NextRequest("https://example.test/settings/users", { headers: { cookie: `${SESSION_COOKIE}=${token}` } }));
+      assert.equal(response.status, 307);
+      assert.equal(new URL(response.headers.get("location")!).pathname, "/login");
+      assert.equal((await proxy(new NextRequest("https://example.test/login"))).status, 200);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = previous;
+  }
+});

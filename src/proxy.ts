@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
+import { authSecret } from "@/lib/auth-secret";
 
 type Permission =
   | "dashboard"
@@ -190,10 +191,11 @@ export async function proxy(request: NextRequest) {
 
   let session = null;
   try {
-    session = await verifySessionToken(
+    const secret = authSecret();
+    session = secret ? await verifySessionToken(
       request.cookies.get(SESSION_COOKIE)?.value,
-      process.env.AUTH_SECRET || "iceberry-development-secret-change-me",
-    );
+      secret,
+    ) : null;
   } catch (error) {
     console.error("[proxy] Session validation failed", error);
     return path === "/login" ? NextResponse.next() : loginRedirect(request);

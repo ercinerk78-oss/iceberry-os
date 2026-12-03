@@ -7,12 +7,14 @@ import { audit, clearSession, currentUser, setSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { homeForRole, normalizePermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { authSecret } from "@/lib/auth-secret";
 
 export type LoginState = { error: string };
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
 export async function login(_state: LoginState, fd: FormData): Promise<LoginState> {
+  if (!authSecret()) return { error: "Giriş geçici olarak kullanılamıyor. Yöneticinizle görüşün." };
   const parsed = schema.safeParse({ email: fd.get("email"), password: fd.get("password") });
   if (!parsed.success) return { error: "E-posta veya şifre hatalı." };
 

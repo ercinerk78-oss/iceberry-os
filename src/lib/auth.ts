@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { hasPermissionWithOverrides, homeForRole, normalizePermissions, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
-
-const secret = () => process.env.AUTH_SECRET || "iceberry-development-secret-change-me";
+import { authSecret } from "@/lib/auth-secret";
 
 export const currentUser = cache(async () => {
+  const secret = authSecret();
+  if (!secret) return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const payload = await verifySessionToken(token, secret());
+  const payload = await verifySessionToken(token, secret);
   if (!payload) return null;
 
   const user = await prisma.user.findFirst({
@@ -56,6 +57,8 @@ export async function requirePermission(permission: Permission) {
 }
 
 export async function setSession(user: { id: string; role: string; permissions?: Permission[] }, remember: boolean) {
+  const secret = authSecret();
+  if (!secret) throw new Error("Güvenli oturum yapılandırması eksik.");
   const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
   const token = await createSessionToken(
     {
@@ -64,7 +67,7 @@ export async function setSession(user: { id: string; role: string; permissions?:
       permissions: user.permissions,
       exp: Date.now() + maxAge * 1000,
     },
-    secret(),
+    secret,
   );
 
   (await cookies()).set(SESSION_COOKIE, token, {
