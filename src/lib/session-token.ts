@@ -1,6 +1,6 @@
 import type { Permission } from "@/lib/permissions";
 
-export const SESSION_COOKIE="iceberry_session";export type SessionPayload={userId:string;role:string;permissions?:Permission[];exp:number};
+export const SESSION_COOKIE="iceberry_session";export type SessionPayload={userId:string;role:string;permissions?:Permission[];credentialTag?:string;exp:number};
 const bytes=(s:string)=>new TextEncoder().encode(s);const b64=(data:ArrayBuffer|Uint8Array)=>{const a=data instanceof Uint8Array?data:new Uint8Array(data);let s="";for(const b of a)s+=String.fromCharCode(b);return btoa(s).replaceAll("+","-").replaceAll("/","_").replaceAll("=","")};
 const unb64=(s:string)=>{const value=s.replaceAll("-","+").replaceAll("_","/");const raw=atob(value+"=".repeat((4-value.length%4)%4));return Uint8Array.from(raw,c=>c.charCodeAt(0))};
 async function sign(value:string,secret:string){if(!secret.trim())throw new Error("Session secret is required");const key=await crypto.subtle.importKey("raw",bytes(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64(await crypto.subtle.sign("HMAC",key,bytes(value)))}
@@ -17,6 +17,7 @@ export async function verifySessionToken(token: string | undefined, secret: stri
     if (!payload || typeof payload !== "object") return null;
     const candidate = payload as SessionPayload;
     if (typeof candidate.userId !== "string" || !candidate.userId
+      || (candidate.credentialTag !== undefined && (typeof candidate.credentialTag !== "string" || !/^[a-f0-9]{64}$/.test(candidate.credentialTag)))
       || typeof candidate.role !== "string" || !candidate.role
       || typeof candidate.exp !== "number" || !Number.isFinite(candidate.exp) || candidate.exp <= Date.now()
       || (candidate.permissions !== undefined && (!Array.isArray(candidate.permissions)

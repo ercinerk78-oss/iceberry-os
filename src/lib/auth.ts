@@ -6,6 +6,7 @@ import { hasPermissionWithOverrides, homeForRole, normalizePermissions, type Per
 import { prisma } from "@/lib/prisma";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 import { authSecret } from "@/lib/auth-secret";
+import { matchesSessionCredentials, sessionCredentialTag } from "@/lib/session-credentials";
 
 export const currentUser = cache(async () => {
   const secret = authSecret();
@@ -21,6 +22,7 @@ export const currentUser = cache(async () => {
       name: true,
       email: true,
       role: true,
+      passwordHash: true,
       isActive: true,
       orderAccess: true,
       roleRecord: { select: { permissions: true } },
@@ -29,16 +31,19 @@ export const currentUser = cache(async () => {
 
   if (!user) return null;
 
+  const permissions = normalizePermissions([
+    ...normalizePermissions(user.roleRecord?.permissions, user.role),
+    ...(user.orderAccess ? ["orders"] : []),
+  ], user.role);
+  if (!matchesSessionCredentials(payload.credentialTag, { ...user, permissions }, secret)) return null;
+
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
     isActive: user.isActive,
-    permissions: normalizePermissions([
-      ...normalizePermissions(user.roleRecord?.permissions, user.role),
-      ...(user.orderAccess ? ["orders"] : []),
-    ], user.role),
+    permissions,
   };
 });
 
@@ -56,7 +61,7 @@ export async function requirePermission(permission: Permission) {
   return user;
 }
 
-export async function setSession(user: { id: string; role: string; permissions?: Permission[] }, remember: boolean) {
+export async function setSession(user: { id: string; role: string; passwordHash: string; permissions: Permission[] }, remember: boolean) {
   const secret = authSecret();
   if (!secret) throw new Error("Güvenli oturum yapılandırması eksik.");
   const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
@@ -65,6 +70,7 @@ export async function setSession(user: { id: string; role: string; permissions?:
       userId: user.id,
       role: user.role,
       permissions: user.permissions,
+      credentialTag: sessionCredentialTag(user, secret),
       exp: Date.now() + maxAge * 1000,
     },
     secret,
