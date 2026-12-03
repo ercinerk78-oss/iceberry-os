@@ -11,7 +11,7 @@ import { ExternalSalesError, salesCustomerSchema } from "@/lib/external-sales";
 import { reportError } from "@/lib/error-reporting";
 import { createExternalSaleInvoice, matchExternalSaleInvoice } from "@/lib/external-sales-invoicing";
 
-const refresh = () => { for (const path of ["/orders/external", "/orders/admin", "/warehouse/orders", "/warehouse/shipments"]) revalidatePath(path); };
+const refresh = () => { for (const path of ["/orders", "/orders/external", "/orders/admin", "/warehouse/orders", "/warehouse/shipments"]) revalidatePath(path); };
 export async function saveExternalDraft(raw: unknown) {
   const user = await requirePermission("orders");
   const parsed = draftRequestSchema.safeParse(raw);

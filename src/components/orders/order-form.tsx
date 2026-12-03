@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check, Plus, Minus, Trash2, FileDown, Save } from "lucide-react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
@@ -44,16 +45,21 @@ export function OrderForm({
   owners,
   warehouseId,
   standaloneBranches,
+  customers, branchKinds,
   draftId, userId, initialValues, initialRecord, canViewCenter,
 }: {
   products: Product[];
   owners: Owner[];
   warehouseId: string;
   standaloneBranches: Owner["branches"];
+  customers: { id: string; name: string }[];
+  branchKinds: Record<string, string>;
   draftId: string; userId: string; initialValues: DraftValues; initialRecord: DraftRecord | null; canViewCenter: boolean;
 }) {
+  const router = useRouter();
   const draft = useOrderDraft({ id: draftId, userId, warehouseId, initialValues, initialRecord });
   const { values } = draft;
+  const retail = values.orderType === "EXTERNAL_SALE";
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState<"recovery" | "cancel" | null>(null);
@@ -82,10 +88,14 @@ export function OrderForm({
   });
   const setBaseMode = (update: (previous: Record<string, boolean>) => Record<string, boolean>) => edit(previous => ({ ...previous, baseMode: update(previous.baseMode) }));
   const branches = useMemo(() => mergeOrderBranches(owners, standaloneBranches), [owners, standaloneBranches]);
-  const hasBranch = branches.some(branch => branch.id === values.branchId);
+  const hasBranch = retail ? customers.some(customer => customer.id === values.salesCustomerId) : branches.some(branch => branch.id === values.branchId);
+  const customerOptions = [
+    ...branches.map(branch => ({ id: `branch:${branch.id}`, branchName: `${branch.branchName} · ${branchKinds[branch.id] ?? "Franchise Şube"}` })),
+    ...customers.map(customer => ({ id: `retail:${customer.id}`, branchName: `${customer.name} · Perakende Müşteri` })),
+  ];
   const items = useMemo(
-    () => products.filter((product) => cart[product.id] > 0).map((product) => ({ ...product, quantity: cart[product.id] })),
-    [cart, products],
+    () => products.filter((product) => cart[product.id] > 0).map((product) => ({ ...product, salePrice: retail ? values.unitPrices?.[product.id] ?? product.salePrice : product.salePrice, quantity: cart[product.id] })),
+    [cart, products, retail, values.unitPrices],
   );
   const total = items.reduce((amount, item) => amount + item.salePrice * item.quantity * (1 + item.vatRate / 100), 0);
   const mixedCurrency = items.some((item) => item.currency !== items[0].currency);
@@ -96,7 +106,7 @@ export function OrderForm({
   };
   const addProduct = (product: Product) => {
     const increment = salesUnitFactor(product.salesUnitFactor);
-    edit(previous => ({ ...previous, cart: { ...previous.cart, [product.id]: changeOrderQuantity(previous.cart[product.id] ?? 0, increment) } }));
+    edit(previous => ({ ...previous, unitPrices: { ...previous.unitPrices, [product.id]: previous.unitPrices?.[product.id] ?? product.salePrice }, cart: { ...previous.cart, [product.id]: changeOrderQuantity(previous.cart[product.id] ?? 0, increment) } }));
     setLastAdded({ id: product.id, message: `${product.name} eklendi · ${orderSelectionQuantity(increment, increment, product.unit)}` });
   };
   const found = query.trim() ? products.filter((product) => !product.unavailable &&
@@ -107,8 +117,8 @@ export function OrderForm({
     if(pdfPending)return;
     setPdfPending(true);setPdfError("");
     try {
-      await draft.save();
-      const response=await fetch("/orders/preview-pdf",{
+      const saved = await draft.save();
+      const response=retail ? await fetch(`/orders/external/${saved.id}/pdf`) : await fetch("/orders/preview-pdf",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({
           warehouseId,franchiseeId:values.franchiseeId||undefined,branchId:values.branchId||undefined,
@@ -209,7 +219,15 @@ export function OrderForm({
           <CardTitle className="font-bold text-gray-950">Sipariş Özeti</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <BranchSearchSelect branches={branches} value={values.branchId} onChange={id => edit(previous => ({ ...previous, branchId: id, franchiseeId: "" }))} required />
+          <BranchSearchSelect label="Müşteri / Şube" branches={customerOptions} value={retail ? `retail:${values.salesCustomerId ?? ""}` : values.branchId ? `branch:${values.branchId}` : ""} onChange={selection => {
+            const nextRetail = selection.startsWith("retail:");
+            const id = selection.slice(selection.indexOf(":") + 1);
+            if (nextRetail !== retail && draft.record) {
+              if (window.confirm("Kayıtlı taslağın müşteri türü değiştirilemez. Mevcut taslak korunarak yeni taslak açılsın mı?")) router.push(nextRetail ? `/orders?new=1&customer=${encodeURIComponent(id)}` : "/orders?new=1");
+              return;
+            }
+            edit(previous => ({ ...previous, orderType: nextRetail ? "EXTERNAL_SALE" : "FRANCHISE_SALE", salesCustomerId: nextRetail ? id : "", branchId: nextRetail ? "" : id, franchiseeId: "", invoicePreference: nextRetail ? "CREATE_LATER" : previous.invoicePreference, ...(nextRetail ? { unitPrices: Object.fromEntries(items.map(item => [item.id, item.salePrice])) } : {}) }));
+          }} required />
           <label className="block text-sm">
             <span className="text-base font-bold text-gray-950">Talep edilen teslim tarihi</span>
             <input type="date" name="requestedDeliveryDate" value={values.requestedDeliveryDate} onChange={event => edit(previous => ({ ...previous, requestedDeliveryDate: event.target.value }))} className="mt-1 h-10 w-full rounded-lg border px-3" />
@@ -217,9 +235,9 @@ export function OrderForm({
           <label className="block text-sm">
             <span className="text-base font-bold text-gray-950">Fatura işlemi</span>
             <select name="invoicePreference" value={values.invoicePreference} onChange={event => edit(previous => ({ ...previous, invoicePreference: event.target.value as DraftValues["invoicePreference"] }))} className="mt-1 h-10 w-full rounded-lg border px-3">
-              <option value="CREATE_PARASUT_INVOICE">Depo onayından sonra Paraşüt faturası oluştur</option>
+              {!retail && <option value="CREATE_PARASUT_INVOICE">Depo onayından sonra Paraşüt faturası oluştur</option>}
               <option value="CREATE_LATER">Faturayı daha sonra oluştur</option>
-              <option value="NOT_REQUIRED">Fatura gerekmiyor</option>
+              {!retail && <option value="NOT_REQUIRED">Fatura gerekmiyor</option>}
             </select>
           </label>
           <label className="block text-base font-bold text-gray-950">Sipariş notu

@@ -18,7 +18,7 @@ export default async function ExternalSaleDetail({ params }: { params: Promise<{
   if (!order) notFound();
   const canInvoice = hasPermissionWithOverrides(user.role, "invoice", user.permissions);
   const snapshot = order.salesCustomerSnapshot as { address?: string; city?: string; district?: string } | null;
-  return <AppShell activeHref="/orders/external" eyebrow="Harici satış" title={order.orderNumber}>
+  return <AppShell activeHref="/orders" eyebrow="Perakende Müşteri Siparişi" title={order.orderNumber}>
     <div className="space-y-5">
       <div className="flex flex-wrap gap-3 text-sm"><Link className="underline" href="/orders/external">Satışlara Dön</Link>{order.status === "DRAFT" && <Link className="underline" href={`/orders/external?draft=${id}`}>Taslağı Düzenle</Link>}<a className="underline" href={`/orders/external/${id}/pdf`} target="_blank" rel="noreferrer">PDF Al</a>{hasPermissionWithOverrides(user.role, "order_admin", user.permissions) && order.status !== "DRAFT" && <Link className="underline" href={`/orders/admin/${id}`}>Merkez Onayı</Link>}{hasPermissionWithOverrides(user.role, "warehouse", user.permissions) && !["DRAFT", "SUBMITTED"].includes(order.status) && <Link className="underline" href={`/warehouse/orders/${id}`}>Depo Hazırlık / Sevkiyat</Link>}</div>
       <section className="flex flex-wrap justify-between gap-4 border-y py-4"><div><h2 className="text-lg font-semibold">{order.customerName}</h2><p className="text-sm">{[snapshot?.address, snapshot?.district, snapshot?.city].filter(Boolean).join(", ")}</p><p className="mt-2 text-sm">{warehouseLabel(ORDER_STATUSES, order.status)} · {order.warehouse.name}</p></div><p className="text-xl font-semibold">{money(order.grandTotal, order.currency)}</p></section>

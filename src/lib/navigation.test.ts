@@ -11,7 +11,7 @@ test("navigation routes are unique", () => {
 test("warehouse logistics follows the requested operational menu order", () => {
   const group = navigationGroups.find((group) => group.id === "warehouseLogistics");
   assert.deepEqual(group?.children.map((item) => item.id), [
-    "orders", "externalSales", "orderAdmin", "warehouseOrders", "shipments",
+    "orders", "orderAdmin", "warehouseOrders", "shipments",
     "warehousePurchaseRequests", "goodsReceipts", "stock", "barcodes",
     "profitability", "lots", "counts", "productMappings", "compliance", "movements",
   ]);
@@ -51,7 +51,7 @@ test("individual orders access adds only the orders menu to warehouse staff", ()
   const after = visibleNavigationForRole("WAREHOUSE_MANAGER", ["orders"]);
   const routes = (navigation: typeof before) => navigation.groups.flatMap((group) => group.children.map((item) => item.href));
   const added = routes(after).filter((route) => !routes(before).includes(route));
-  assert.deepEqual(added, ["/orders", "/orders/external"]);
+  assert.deepEqual(added, ["/orders"]);
   assert.equal(routes(after).includes("/finance"), false);
   assert.equal(routes(after).includes("/settings/users"), false);
   assert.equal(routes(visibleNavigationForRole("BRANCH_MANAGER", ["orders"])).includes("/orders"), false);

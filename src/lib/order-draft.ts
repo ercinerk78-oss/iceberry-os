@@ -3,6 +3,9 @@ import { calculateOrderTaxTotals } from "./order-tax-totals";
 import { shortageLineSchema } from "./order-shortage";
 
 export const draftValuesSchema = z.object({
+  orderType: z.enum(["FRANCHISE_SALE", "EXTERNAL_SALE"]).optional(),
+  salesCustomerId: z.string().optional(),
+  unitPrices: z.record(z.string(), z.number().finite().min(0).max(1e9)).optional(),
   cart: z.record(z.string(), z.number().finite().min(0).max(1e9)),
   shortages: z.record(z.string(), z.boolean()),
   shortageQuantities: z.record(z.string(), z.number().finite().min(0).max(1e9)).optional(),
@@ -28,9 +31,9 @@ export type DraftRequest = z.infer<typeof draftRequestSchema>;
 export type DraftRecord = { id: string; version: number; orderNumber: string; status: string; updatedAt: string; warehouseDraftStage?: string };
 
 export function draftRequest(values: DraftValues, id: string, version: number, warehouseId: string, command: DraftRequest["command"]): DraftRequest {
-  return { id, version, warehouseId, command, franchiseeId: values.franchiseeId || undefined, branchId: values.branchId || undefined,
+  return { id, version, warehouseId, command, orderType: values.orderType, salesCustomerId: values.salesCustomerId || undefined, franchiseeId: values.franchiseeId || undefined, branchId: values.branchId || undefined,
     requestedDeliveryDate: values.requestedDeliveryDate || undefined, invoicePreference: values.invoicePreference, notes: values.notes || undefined,
-    items: Object.entries(values.cart).filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity, manualShortShipment: values.shortages[productId] ?? false, ...(values.shortages[productId] && values.shortageQuantities?.[productId] !== undefined ? { manualMissingQuantity: values.shortageQuantities[productId] } : {}) })) };
+    items: Object.entries(values.cart).filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity, ...(values.orderType === "EXTERNAL_SALE" && values.unitPrices?.[productId] !== undefined ? { unitPrice: values.unitPrices[productId] } : {}), manualShortShipment: values.shortages[productId] ?? false, ...(values.shortages[productId] && values.shortageQuantities?.[productId] !== undefined ? { manualMissingQuantity: values.shortageQuantities[productId] } : {}) })) };
 }
 export function assertDraftEditable(status: string, actualVersion: number, expectedVersion: number) {
   if (status !== "DRAFT") throw new Error("Bu sipariş artık taslak değil; değişiklik yapılamaz.");

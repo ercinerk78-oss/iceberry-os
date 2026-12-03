@@ -104,7 +104,6 @@ export const navigationGroups: NavigationGroup[] = [
     icon: "Warehouse",
     children: [
       item("orders", "navigation.orders", "/orders", "ShoppingCart"),
-      item("externalSales", "navigation.externalSales", "/orders/external", "ShoppingCart"),
       item("orderAdmin", "navigation.orderAdmin", "/orders/admin", "Package"),
       item("warehouseOrders", "navigation.warehouseOrders", "/warehouse/orders", "Package"),
       item("shipments", "navigation.shipments", "/warehouse/shipments", "Truck"),
