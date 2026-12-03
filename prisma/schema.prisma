@@ -3862,6 +3862,7 @@ model User {
   name                        String
   email                       String                @unique
   passwordHash                String
+  sessionVersion              Int                   @default(0)
   phone                       String?
   role                        String
   roleId                      String?
@@ -3887,6 +3888,15 @@ model User {
   @@index([role, isActive])
   @@index([archivedAt])
   @@index([roleId])
+}
+
+model LoginRateLimit {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
 }
 
 model Role {

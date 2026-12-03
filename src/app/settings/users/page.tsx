@@ -1,5 +1,6 @@
 import { archiveUser, toggleUser, updateRolePermissions, updateUser } from "@/app/settings/users/actions";
 import { UserPasswordResetForm } from "@/components/settings/user-password-reset-form";
+import { UserSessionRevokeForm } from "@/components/settings/user-session-revoke-form";
 import { UserCreateForm } from "@/components/settings/user-create-form";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -211,6 +212,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                         </Button>
                       </form>
                       <UserPasswordResetForm userId={user.id} />
+                      <UserSessionRevokeForm userId={user.id} userName={user.name} />
                       <form action={archiveUser.bind(null, user.id)}>
                         <Button size="sm" variant="destructive">
                           Arşivle

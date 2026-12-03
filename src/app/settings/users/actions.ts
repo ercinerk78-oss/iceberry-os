@@ -113,6 +113,7 @@ export async function updateUser(id: string, formData: FormData) {
         role: data.role,
         roleId: role.id,
         orderAccess: formData.get("orderAccess") === "on" && !branchScopedRoles.has(data.role),
+        sessionVersion: { increment: 1 },
         ...(passwordHash ? { passwordHash } : {}),
       },
     });
@@ -151,7 +152,7 @@ export async function toggleUser(id: string, formData: FormData) {
     throw new Error("Kendi hesabınızı pasifleştiremezsiniz.");
   }
 
-  await prisma.user.update({ where: { id }, data: { isActive: !user.isActive } });
+  await prisma.user.update({ where: { id }, data: { isActive: !user.isActive, sessionVersion: { increment: 1 } } });
   await audit("USER_STATUS_CHANGED", "User", id, `Kullanıcı ${user.isActive ? "pasifleştirildi" : "aktifleştirildi"}.`, actor.id);
   refreshUsers();
 }
@@ -167,7 +168,7 @@ export async function archiveUser(id: string, formData: FormData) {
 
   await prisma.user.update({
     where: { id },
-    data: { archivedAt: new Date(), isActive: false },
+    data: { archivedAt: new Date(), isActive: false, sessionVersion: { increment: 1 } },
   });
   await audit("USER_ARCHIVED", "User", id, "Kullanıcı arşivlendi.", actor.id);
   refreshUsers();
@@ -183,7 +184,7 @@ export async function resetPassword(id: string, formData: FormData) {
 
   await prisma.user.update({
     where: { id },
-    data: { passwordHash: await hashPassword(password) },
+    data: { passwordHash: await hashPassword(password), sessionVersion: { increment: 1 } },
   });
   await audit("PASSWORD_RESET", "User", id, "Kullanıcı şifresi yönetici tarafından sıfırlandı.", actor.id);
   refreshUsers();
@@ -215,9 +216,12 @@ export async function updateRolePermissions(roleId: string, formData: FormData) 
     throw new Error("Kendi rolünüzden Ayarlar ve Kullanıcı Yönetimi yetkisini kaldıramazsınız.");
   }
 
-  await prisma.role.update({
-    where: { id: role.id },
-    data: { permissions: unique },
+  await prisma.$transaction(async tx => {
+    await tx.role.update({ where: { id: role.id }, data: { permissions: unique } });
+    await tx.user.updateMany({
+      where: { OR: [{ roleId: role.id }, { role: role.kod }] },
+      data: { sessionVersion: { increment: 1 } },
+    });
   });
 
   await audit(
