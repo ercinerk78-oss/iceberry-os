@@ -3,9 +3,25 @@ import test from "node:test";
 
 import { isNavigationItemActive, navigationGroups, visibleNavigationForRole } from "@/lib/navigation";
 
-test("navigation routes are unique", () => {
-  const routes = navigationGroups.flatMap((group) => group.children.map((item) => item.href));
-  assert.equal(new Set(routes).size, routes.length);
+test("navigation IDs are unique and only the deliberate central approval shortcut repeats", () => {
+  const items = navigationGroups.flatMap(group => group.children);
+  assert.equal(new Set(items.map(item => item.id)).size, items.length);
+  const duplicates = [...new Set(items.map(item => item.href))].filter(href => items.filter(item => item.href === href).length > 1);
+  assert.deepEqual(duplicates, ["/orders/admin"]);
+  assert.equal(items.filter(item => item.href === "/orders/admin").length, 2);
+  for (const group of navigationGroups) assert.equal(new Set(group.children.map(item => item.href)).size, group.children.length);
+});
+
+test("procurement approval shortcut reuses the warehouse route and its permission", () => {
+  const shortcut = navigationGroups.find(group => group.id === "procurement")!.children.find(item => item.id === "procurementOrderAdmin")!;
+  const original = navigationGroups.find(group => group.id === "warehouseLogistics")!.children.find(item => item.id === "orderAdmin")!;
+  assert.equal(shortcut.href, original.href);
+  assert.equal(shortcut.key, original.key);
+  assert.equal(shortcut.permission, "order_admin");
+  const accounting = visibleNavigationForRole("MUHASEBE");
+  assert.equal(accounting.groups.find(group => group.id === "procurement")!.children.some(item => item.id === shortcut.id), true);
+  const limited = visibleNavigationForRole("MUHASEBE", ["procurement", "invoice"]);
+  assert.equal(limited.groups.flatMap(group => group.children).some(item => item.href === shortcut.href), false);
 });
 
 test("warehouse logistics follows the requested operational menu order", () => {
