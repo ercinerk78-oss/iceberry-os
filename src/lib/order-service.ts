@@ -11,6 +11,7 @@ import { assertOrderLineStock } from "@/lib/order-stock-check";
 import { assertPickingEditable, executeOrderPreparation, executeOrderQueue, lockOrder } from "@/lib/order-preparation";
 import { isSalesOrder } from "@/lib/external-sales";
 import { createExternalSaleInvoice } from "@/lib/external-sales-invoicing";
+import { lockShipmentSubstitutionOrders, settleShipmentSubstitutions } from "@/lib/shortage-substitution-service";
 
 type Input = Parameters<typeof orderSchema.parse>[0];
 
@@ -426,6 +427,7 @@ export async function shipOrder(
   options?: { reason?: string; note?: string; expectedFulfillmentDate?: Date | null; createdById?: string },
 ) {
   return prisma.$transaction(async (tx) => {
+    await lockShipmentSubstitutionOrders(tx, id);
     await tx.$queryRaw`SELECT id FROM "FranchiseOrder" WHERE id = ${id} FOR UPDATE`;
     const order = await tx.franchiseOrder.findUnique({ where: { id }, include: { items: true, shipment: true } });
 
@@ -527,6 +529,7 @@ export async function shipOrder(
       });
     }
 
+    await settleShipmentSubstitutions(tx, id, options?.createdById);
     const hasBackorder = order.items.some((item) => item.preparedQuantity < item.quantity);
     return tx.franchiseOrder.update({
       where: { id },
@@ -541,5 +544,5 @@ export async function shipOrder(
         },
       },
     });
-  });
+  }, ORDER_APPROVAL_TRANSACTION_OPTIONS);
 }

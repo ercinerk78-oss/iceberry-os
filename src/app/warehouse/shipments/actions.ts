@@ -39,10 +39,15 @@ export async function completeManualBackorder(id: string, _: BackorderState, for
   const user = await requirePermission("shipment_manage");
   try {
     await prisma.$transaction(async (tx) => {
-      const item = await tx.shipmentBackorder.findUnique({ where: { id } });
+      let item = await tx.shipmentBackorder.findUnique({ where: { id } });
+      if (item?.franchiseOrderId) {
+        await tx.$queryRaw`SELECT id FROM "FranchiseOrder" WHERE id = ${item.franchiseOrderId} FOR UPDATE`;
+        item = await tx.shipmentBackorder.findUnique({ where: { id } });
+      }
       if (!item) throw new Error("Eksik sevk kaydı bulunamadı.");
       if (item.status === "CANCELLED") throw new Error("İptal edilen kayıt tamamlanamaz.");
       if (item.status === "FULFILLED") return;
+      if (item.franchiseOrderItemId && await tx.shortageSubstitution.findFirst({ where: { sourceItemId: item.franchiseOrderItemId, status: "WAITING" }, select: { id: true } })) throw new Error("Bu eksik için muadil sevki bekleniyor. Merkez sipariş onayındaki muadil bağlantısını kontrol edin veya önce bağlantıyı iptal edin.");
       const result = await tx.shipmentBackorder.updateMany({ where: { id, status: item.status, outstandingQuantity: item.outstandingQuantity }, data: { outstandingQuantity: 0, fulfilledQuantity: { increment: item.outstandingQuantity }, status: "FULFILLED", fulfilledAt: new Date(), completedById: user.id } });
       if (!result.count) throw new Error("Kayıt değişti. Sayfayı yenileyip tekrar deneyin.");
     });

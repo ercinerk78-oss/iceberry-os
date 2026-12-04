@@ -35,8 +35,10 @@ function fixture() {
   async function run<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     const held = new Map<string, () => void>();
     const tx = {
-      $queryRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
-        const key = `${sql.join("?")}:${String(values[0])}`;
+      $queryRaw: async (sql: TemplateStringsArray | Prisma.Sql, ...values: unknown[]) => {
+        const statement = Array.isArray(sql) ? (sql as unknown as TemplateStringsArray).join("?") : (sql as Prisma.Sql).sql;
+        const parameters = Array.isArray(sql) ? values : (sql as Prisma.Sql).values;
+        const key = statement.includes('FROM "FranchiseOrder"') ? `order:${String(parameters[0])}` : `${statement}:${String(parameters[0])}`;
         if (!held.has(key)) {
           const previous = locks.get(key) ?? Promise.resolve();
           let release!: () => void;
@@ -62,8 +64,9 @@ function fixture() {
       product: { findUniqueOrThrow: async () => ({ currency: "TRY" }) },
       stockMovement: { create: async ({ data }: { data: Row }) => { movements.push(data); return data; } },
       shipment: { upsert: async () => { shipmentWrites++; return { id: "shipment" }; } },
+      shortageSubstitution: { findMany: async () => [] },
       shipmentItem: { findFirst: async () => null, create: async () => ({ id: "si" }) },
-      shipmentBackorder: { updateMany: async () => ({ count: 0 }), upsert: async ({ create }: { create: Row }) => { backorders.push(create); return create; } },
+      shipmentBackorder: { findUnique: async ({ where }: { where: { franchiseOrderItemId: string } }) => backorders.find(row => row.franchiseOrderItemId === where.franchiseOrderItemId) ?? null, updateMany: async () => ({ count: 0 }), upsert: async ({ create }: { create: Row }) => { backorders.push(create); return create; } },
       purchaseOrder: {
         findUnique: async () => ({ ...purchase, items: purchase.items.map(line => ({ ...line })), goodsReceipts: [...receipts.values()], externalInvoices: [] }),
         update: async ({ data }: { data: Row }) => { apply(purchase, data); return { ...purchase }; },

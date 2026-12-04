@@ -33,7 +33,7 @@ export default async function AdminOrders({
       createdAt: true,
       franchisee: { select: { companyName: true } },
       branch: { select: { branchName: true } },
-      items: { select: { id: true, quantity: true, productName: true, unit: true, manualShortShipment: true, manualMissingQuantity: true, shortShipmentResolvedAt: true, shippedQuantity: true, shipmentBackorders: { select: { status: true, outstandingQuantity: true } } } },
+      items: { select: { id: true, quantity: true, productName: true, unit: true, manualShortShipment: true, manualMissingQuantity: true, shortShipmentResolvedAt: true, shippedQuantity: true, shipmentBackorders: { select: { status: true, outstandingQuantity: true } }, sourceSubstitutions: { where: { status: { in: ["WAITING", "COMPLETED"] } }, select: { status: true } } } },
     },
     orderBy: { createdAt: "desc" },
   });

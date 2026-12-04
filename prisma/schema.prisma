@@ -2883,9 +2883,31 @@ model FranchiseOrderItem {
   shipmentItems      ShipmentItem[]
   returnItems        ReturnItem[]
   shipmentBackorders ShipmentBackorder[]
+  sourceSubstitutions ShortageSubstitution[] @relation("ShortageSubstitutionSource")
+  replacementSubstitutions ShortageSubstitution[] @relation("ShortageSubstitutionReplacement")
 
   @@index([orderId])
   @@index([productId])
+}
+
+model ShortageSubstitution {
+  id String @id @default(cuid())
+  sourceItemId String
+  replacementItemId String
+  sourceQuantity Float
+  replacementQuantity Float
+  status String @default("WAITING")
+  note String
+  createdById String
+  completedAt DateTime?
+  completedById String?
+  cancelledAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sourceItem FranchiseOrderItem @relation("ShortageSubstitutionSource", fields: [sourceItemId], references: [id], onDelete: Restrict)
+  replacementItem FranchiseOrderItem @relation("ShortageSubstitutionReplacement", fields: [replacementItemId], references: [id], onDelete: Restrict)
+  @@index([sourceItemId, status])
+  @@index([replacementItemId, status])
 }
 
 model OrderPickingScan {

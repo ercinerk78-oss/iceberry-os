@@ -5,7 +5,11 @@ import { orderShortageState, type CustomerShortage } from "./order-shortage-trac
 
 export class ShortageTrackingError extends Error {}
 export async function completeOrderShortage(orderId: string, itemId: string, actor: { id: string; name: string }) {
-  return prisma.$transaction(tx => executeShortageCompletion(tx, orderId, itemId, actor), { maxWait: 10000, timeout: 30000, isolationLevel: "Serializable" });
+  return prisma.$transaction(async tx => {
+    await lockOrder(tx, orderId);
+    if (await tx.shortageSubstitution.findFirst({ where: { sourceItemId: itemId, status: "WAITING" }, select: { id: true } })) throw new ShortageTrackingError("Bu eksik için muadil sevki bekleniyor. Muadil bağlantısından sevkiyatı kontrol edin veya önce bağlantıyı iptal edin.");
+    return executeShortageCompletion(tx, orderId, itemId, actor);
+  }, { maxWait: 10000, timeout: 30000, isolationLevel: "Serializable" });
 }
 export async function executeShortageCompletion(tx: Prisma.TransactionClient, orderId: string, itemId: string, actor: { id: string; name: string }) {
   await lockOrder(tx, orderId);
@@ -23,8 +27,8 @@ export async function executeShortageCompletion(tx: Prisma.TransactionClient, or
     if (!updated.count) throw new ShortageTrackingError("Eksik sevk kaydı değişti. Sayfayı yenileyin.");
   }
   await tx.franchiseOrderItem.update({ where: { id: item.id }, data: { shortShipmentResolvedAt: completedAt, shortShipmentResolvedBy: actor.id } });
-  await tx.orderActivity.create({ data: { orderId, type: "SHORT_SHIPMENT_COMPLETED", createdBy: actor.id, description: `${actor.name}: ${item.productName} (${item.sku}) eksik sevk tamamlandı olarak işaretlendi. İlk bildirim: ${item.manualMissingQuantity ?? "belirtilmedi"} ${item.unit}. Yalnız takip kaydı kapatıldı; stok, sevk ve fatura miktarları değişmedi.` } });
-  await tx.auditLog.create({ data: { userId: actor.id, action: "SHORT_SHIPMENT_COMPLETED", entityType: "FranchiseOrderItem", entityId: item.id, description: "Eksik sevk manuel olarak tamamlandı. Stok hareketi oluşturulmadı.", oldValue: JSON.stringify({ manualMissingQuantity: item.manualMissingQuantity, backorders: item.shipmentBackorders }), newValue: JSON.stringify({ completedAt, completedById: actor.id }) } });
+  await tx.orderActivity.create({ data: { orderId, type: "SHORT_SHIPMENT_COMPLETED", createdBy: actor.id, description: `${actor.name}: ${item.productName} (${item.sku}) eksik sevk tamamlandı olarak işaretlendi. İlk bildirim: ${item.manualMissingQuantity ?? "belirtilmedi"} ${item.unit}. Takip kaydı kapatıldı; fiziksel stok, sevk ve fatura miktarları değişmedi.` } });
+  await tx.auditLog.create({ data: { userId: actor.id, action: "SHORT_SHIPMENT_COMPLETED", entityType: "FranchiseOrderItem", entityId: item.id, description: "Eksik sevk takibi tamamlandı. Fiziksel stok çıkışı oluşturulmadı.", oldValue: JSON.stringify({ manualMissingQuantity: item.manualMissingQuantity, backorders: item.shipmentBackorders }), newValue: JSON.stringify({ completedAt, completedById: actor.id }) } });
   return true;
 }
 

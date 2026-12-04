@@ -50,7 +50,11 @@ export async function upsertShipmentBackorder(
     createdById?: string | null;
   },
 ) {
-  const outstandingQuantity = Math.max(0, input.orderedQuantity - input.shippedQuantity);
+  const existing = await tx.shipmentBackorder.findUnique({ where: { franchiseOrderItemId: input.orderItemId } });
+  if (existing?.status === "CANCELLED") return existing;
+  const fulfilledQuantity = existing?.fulfilledQuantity ?? 0;
+  if (!Number.isFinite(fulfilledQuantity) || fulfilledQuantity < 0) throw new Error("Eksik sevk tamamlama miktarı geçersiz.");
+  const outstandingQuantity = Math.max(0, input.orderedQuantity - input.shippedQuantity - fulfilledQuantity);
 
   if (outstandingQuantity <= 0) {
     await tx.shipmentBackorder.updateMany({
@@ -90,7 +94,7 @@ export async function upsertShipmentBackorder(
       orderedQuantity: input.orderedQuantity,
       shippedQuantity: input.shippedQuantity,
       outstandingQuantity,
-      status: outstandingStatus(outstandingQuantity, 0),
+      status: outstandingStatus(outstandingQuantity, fulfilledQuantity),
       reason: input.reason || undefined,
       note: input.note || undefined,
       expectedFulfillmentDate: input.expectedFulfillmentDate ?? undefined,
