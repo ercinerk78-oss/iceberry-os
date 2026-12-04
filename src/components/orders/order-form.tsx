@@ -20,6 +20,7 @@ import { ProductSearchResult } from "@/components/orders/product-search-result";
 import { orderSelectionQuantity } from "@/lib/order-selection-feedback";
 import { ShortageQuantityField } from "./shortage-quantity-field";
 import { plannedShipmentQuantity } from "@/lib/order-shortage";
+import { CustomerShortageWarning } from "@/components/orders/customer-shortage-warning";
 
 type Product = {
   id: string;
@@ -160,6 +161,7 @@ export function OrderForm({
 
   return (
     <div className="space-y-4">
+      <CustomerShortageWarning branchId={retail ? undefined : values.branchId || undefined} salesCustomerId={retail ? values.salesCustomerId : undefined} excludeOrderId={draftId} />
       <div className="border-b pb-3"><p role="status" className="text-sm text-muted-foreground">{draft.busy ? "Taslak kaydediliyor..." : draft.unsaved ? "Kaydedilmeyi bekleyen değişiklikler var" : draft.record ? `${draft.record.orderNumber} · Kaydedildi` : "Yeni taslak"}</p></div>
       {draft.error ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{draft.error}</p> : null}
       {!draft.localBackupAvailable ? <p role="alert" className="text-sm text-amber-800">Bu cihazda yerel yedek oluşturulamadı. Sunucu kaydı tamamlanmadan sayfayı kapatmayın.</p> : null}

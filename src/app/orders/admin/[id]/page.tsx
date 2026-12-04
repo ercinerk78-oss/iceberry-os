@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { priceEditBlockReason } from "@/lib/order-pricing";
 import { OrderPriceEditor } from "@/components/orders/order-price-editor";
+import { orderShortageState } from "@/lib/order-shortage-tracking";
+import { CompleteOrderShortageButton } from "@/components/orders/complete-order-shortage-button";
 import Link from "next/link";
 import { OrderApprovalButton } from "@/components/orders/order-approval-button";
 
@@ -48,6 +50,8 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
           productName: true,
           manualShortShipment: true,
           manualMissingQuantity: true,
+          shortShipmentResolvedAt: true,
+          shipmentBackorders: { select: { status: true, outstandingQuantity: true } },
           sku: true,
           quantity: true,
           unit: true,
@@ -126,9 +130,10 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
             </CardHeader>
             <CardContent className="space-y-2">
               {order.items.map((item) => (
-                <div key={item.id} className={`flex flex-wrap justify-between gap-3 rounded-lg border p-3 ${item.manualShortShipment ? "border-rose-500 bg-rose-50 text-rose-800" : ""}`}>
+                <div key={item.id} className={`flex flex-wrap justify-between gap-3 rounded-lg border p-3 ${orderShortageState(item) === "open" ? "border-rose-500 bg-rose-50 text-rose-800" : orderShortageState(item) === "completed" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : ""}`}>
                   <div>
                     <b>{item.productName}</b>
+                    {orderShortageState(item) === "completed" ? <p className="text-sm font-semibold">Eksik Sevk Tamamlandı</p> : orderShortageState(item) === "open" ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} /> : null}
                     {item.manualShortShipment ? <p className="text-sm font-bold">Sipariş: {item.quantity} {item.unit} · Bildirilen eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit} · Sevke planlanan: {plannedShipmentQuantity(item.quantity, item.manualMissingQuantity) ?? "Belirtilmedi"} {item.unit}</p> : null}
                     <p className="text-sm">Fiilî sevk: {item.shippedQuantity} {item.unit}</p>
                     <p className="text-xs text-[#65705f]">

@@ -2865,6 +2865,8 @@ model FranchiseOrderItem {
   preparedQuantity   Float               @default(0)
   manualShortShipment Boolean @default(false)
   manualMissingQuantity Float?
+  shortShipmentResolvedAt DateTime?
+  shortShipmentResolvedBy String?
   missingQuantity    Float               @default(0)
   unitPrice          Float
   vatRate            Float

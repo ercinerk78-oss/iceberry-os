@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { orderShortageState, type TrackedShortage } from "@/lib/order-shortage-tracking";
+import { CompleteOrderShortageButton } from "@/components/orders/complete-order-shortage-button";
 
 import { OrderApprovalButton } from "@/components/orders/order-approval-button";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +19,7 @@ type Row = {
   createdAt: Date;
   franchisee: { companyName: string } | null;
   branch: { branchName: string } | null;
-  items: { quantity: number; productName?: string; unit?: string; manualShortShipment?: boolean; manualMissingQuantity?: number | null }[];
+  items: (TrackedShortage & { id?: string; productName?: string; unit?: string })[];
 };
 
 export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: boolean }) {
@@ -35,7 +37,7 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
         </thead>
         <tbody>
           {orders.map((order) => (
-            <tr key={order.id} className={`border-t ${order.items.some((item) => item.manualShortShipment) ? "bg-rose-50" : ""}`}>
+            <tr key={order.id} className={`border-t ${order.items.some((item) => orderShortageState(item) === "open") ? "bg-rose-50" : ""}`}>
               <td className="p-3 font-semibold">{order.orderNumber}</td>
               <td className="p-3">
                 {order.customerName ?? order.franchisee?.companyName ?? order.branch?.branchName ?? "Şube belirtilmedi"}
@@ -47,10 +49,11 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
               </td>
               <td className="p-3">
                 {order.items.length} / {order.items.reduce((total, item) => total + item.quantity, 0)} ürün
-                {order.items.filter((item) => item.manualShortShipment).map((item,index) => (
-                  <p key={index} className="mt-1 max-w-64 text-sm font-semibold text-rose-700">
+                {order.items.filter((item) => orderShortageState(item) !== "none").map((item,index) => (
+                  <div key={item.id ?? index} className={`mt-1 max-w-sm text-sm font-semibold ${orderShortageState(item) === "open" ? "text-rose-700" : "text-emerald-700"}`}>
                     {item.productName ?? "Ürün"} · Sipariş: {item.quantity} · Eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit ?? ""}
-                  </p>
+                    {orderShortageState(item) === "completed" ? <p>Eksik Sevk Tamamlandı</p> : orderShortageState(item) === "cancelled" ? <p>Eksik sevk iptal edildi</p> : admin && item.id ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} /> : null}
+                  </div>
                 ))}
               </td>
               <td className="p-3">{money(order.grandTotal, order.currency)}</td>

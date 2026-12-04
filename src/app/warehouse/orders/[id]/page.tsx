@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CustomerShortageWarning } from "@/components/orders/customer-shortage-warning";
 
 import { orderCommand } from "@/app/orders/actions";
 import { AppShell } from "@/components/app-shell";
@@ -20,6 +21,8 @@ export default async function PreparePage({ params }: { params: Promise<{ id: st
       id: true,
       orderType: true,
       customerName: true,
+      branchId: true,
+      salesCustomerId: true,
       orderNumber: true,
       warehouseId: true,
       status: true,
@@ -102,6 +105,7 @@ export default async function PreparePage({ params }: { params: Promise<{ id: st
     <AppShell activeHref="/warehouse/orders" eyebrow="Depo hazırlık" title={order.orderNumber}>
       {order.items.some((item) => item.manualShortShipment) ? <div className="mb-4 rounded-lg border border-rose-500 bg-rose-50 p-4 text-rose-800"><b>Eksik Sevk Bildirimi</b>{order.items.filter((item) => item.manualShortShipment).map((item) => <p key={item.id}>{item.productName} · {item.quantity} {item.unit}</p>)}</div> : null}
       <div className="space-y-5">
+        <CustomerShortageWarning branchId={order.branchId || undefined} salesCustomerId={order.orderType === "EXTERNAL_SALE" ? order.salesCustomerId || undefined : undefined} excludeOrderId={order.id} />
         <Card className="shadow-none">
           <CardHeader>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
