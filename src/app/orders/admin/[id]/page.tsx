@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { requirePermission } from "@/lib/auth";
+import { priceEditBlockReason } from "@/lib/order-pricing";
+import { OrderPriceEditor } from "@/components/orders/order-price-editor";
 import Link from "next/link";
 import { OrderApprovalButton } from "@/components/orders/order-approval-button";
 
@@ -15,6 +18,7 @@ import { dateTime, money, ORDER_STATUSES, warehouseLabel } from "@/lib/warehouse
 export const dynamic = "force-dynamic";
 
 export default async function OrderAdminDetail({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission("order_admin");
   const { id } = await params;
   const order = await prisma.franchiseOrder.findUnique({
     where: { id, status: { notIn: ["DRAFT", "DRAFT_CANCELLED"] } },
@@ -28,6 +32,11 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
       parasutInvoiceId: true,
       requestedDeliveryDate: true,
       notes: true,
+      updatedAt: true,
+      invoicedAt: true,
+      invoiceTotal: true,
+      readyToShipAt: true,
+      shippedAt: true,
       grandTotal: true,
       currency: true,
       franchisee: { select: { companyName: true } },
@@ -42,6 +51,9 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
           sku: true,
           quantity: true,
           unit: true,
+          unitPrice: true,
+          vatRate: true,
+          invoicedQuantity: true,
           lineTotal: true,
           shippedQuantity: true,
         },
@@ -105,6 +117,8 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
               <p className="whitespace-pre-wrap break-words text-sm text-gray-950 [overflow-wrap:anywhere]">{order.notes}</p>
             </section>
           ) : null}
+
+          <OrderPriceEditor key={order.updatedAt.toISOString()} orderId={order.id} updatedAt={order.updatedAt.toISOString()} items={order.items} grandTotal={order.grandTotal} currency={order.currency} blockedReason={priceEditBlockReason(order)} />
 
           <Card className="shadow-none">
             <CardHeader>
