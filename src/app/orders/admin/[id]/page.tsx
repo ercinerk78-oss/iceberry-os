@@ -27,6 +27,7 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
       invoiceStatus: true,
       parasutInvoiceId: true,
       requestedDeliveryDate: true,
+      notes: true,
       grandTotal: true,
       currency: true,
       franchisee: { select: { companyName: true } },
@@ -97,6 +98,13 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
               {!order.backorders.length ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-[#65705f]">Bu siparişte eksik sevk kaydı yok.</p> : null}
             </CardContent>
           </Card>
+
+          {order.notes?.trim() ? (
+            <section aria-labelledby="order-notes-title" className="min-w-0 space-y-2 border-y border-amber-200 bg-amber-50 px-5 py-4">
+              <h2 id="order-notes-title" className="font-semibold text-gray-950">Sipariş Notu</h2>
+              <p className="whitespace-pre-wrap break-words text-sm text-gray-950 [overflow-wrap:anywhere]">{order.notes}</p>
+            </section>
+          ) : null}
 
           <Card className="shadow-none">
             <CardHeader>
