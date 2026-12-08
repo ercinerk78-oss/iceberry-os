@@ -5,7 +5,8 @@ import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePermission } from "@/lib/auth";
-import { formatPercent, percentChange } from "@/lib/branch-revenue";
+import { formatPercent } from "@/lib/branch-revenue";
+import { compareCurrentLeadPeriod, compareMonthlyLeadCounts, leadReportDateParts } from "@/lib/monthly-lead-comparison";
 import { interviewToBranchConversion, isReportableLead, resolveReportCandidateIds } from "@/lib/lead-reporting";
 import { CLOSED_CANDIDATE_STATUSES } from "@/lib/active-records";
 import Link from "next/link";
@@ -27,7 +28,7 @@ type MonthReportRow = {
   key: string;
   label: string;
   leadCount: number;
-  monthlyChange: number;
+  monthlyChange: number | null;
   appointmentLeadCount: number;
   completedLeadCount: number;
   appointmentRate: number | null;
@@ -43,13 +44,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   let conversionAudit: string | null = null;
 
   const now = new Date();
-  const year = now.getFullYear();
-  const reportEnd = new Date(year + 1, 0, 1);
-  const reportStart = new Date(year, REPORT_START_MONTH_INDEX, 1);
+  const currentPeriod = leadReportDateParts(now);
+  const year = currentPeriod.year;
+  const reportEnd = new Date(Date.UTC(year + 1, 0, 1, -3));
+  const reportStart = new Date(Date.UTC(year, REPORT_START_MONTH_INDEX, 1, -3));
+  const currentMonthEnd = new Date(Date.UTC(year, currentPeriod.monthIndex + 1, 1, -3));
 
   const leads = await safe(
     prisma.lead.findMany({
-      where: { leadDate: { gte: reportStart, lt: reportEnd } },
+      where: { leadDate: { gte: reportStart, lt: reportEnd, lte: now } },
       select: {
         id: true,
         phone: true,
@@ -80,8 +83,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   });
   const branchLeadIds = new Set(linkedBranches.flatMap((branch) => branch.sourceLeadId ? [branch.sourceLeadId] : []));
   for (const branch of linkedBranches) if (branch.candidateId) branchCandidateIds.add(branch.candidateId);
-  const rows = buildMonthRows(year, REPORT_START_MONTH_INDEX, now.getMonth(), reportableLeads, scoreByCandidate, branchCandidateIds, branchLeadIds);
-  const conversion = interviewToBranchConversion(reportableLeads.filter((lead) => lead.leadDate < new Date(year, now.getMonth() + 1, 1)), branchCandidateIds, branchLeadIds);
+  const monthRows = buildMonthRows(year, REPORT_START_MONTH_INDEX, currentPeriod.monthIndex, reportableLeads, scoreByCandidate, branchCandidateIds, branchLeadIds);
+  const monthlyComparison = compareMonthlyLeadCounts(monthRows.map((row) => row.leadCount));
+  const currentComparison = compareCurrentLeadPeriod(reportableLeads.map((lead) => lead.leadDate), monthRows.slice(0, -1).map((row) => row.key), now);
+  const rows = monthRows.map((row, index) => ({ ...row, monthlyChange: index === monthRows.length - 1 ? currentComparison.change : monthlyComparison.changes[index] }));
+  const conversion = interviewToBranchConversion(reportableLeads.filter((lead) => lead.leadDate < currentMonthEnd), branchCandidateIds, branchLeadIds);
   if (auditRequested) {
     const fold = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("ı", "i");
     const hints = ["abdulkadir", "burak", "nihat", "bunyamin", "serkan"];
@@ -96,15 +102,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       branches: allBranches.filter((branch) => matches(branch.authorizedPersonName ?? "") || candidates.some((candidate) => matches(candidate.fullName) && candidate.id === branch.candidateId)),
     }, null, 2);
   }
-  const convertedLeads = reportableLeads.filter((lead) => lead.leadDate < new Date(year, now.getMonth() + 1, 1) && lead.appointments.some((item) => item.status === "COMPLETED") && (branchLeadIds.has(lead.id) || (lead.convertedCandidateId && branchCandidateIds.has(lead.convertedCandidateId))));
+  const convertedLeads = reportableLeads.filter((lead) => lead.leadDate < currentMonthEnd && lead.appointments.some((item) => item.status === "COMPLETED") && (branchLeadIds.has(lead.id) || (lead.convertedCandidateId && branchCandidateIds.has(lead.convertedCandidateId))));
   const latestRow = rows.at(-1);
   const totalLeads = rows.reduce((sum, row) => sum + row.leadCount, 0);
   const totalAppointmentLeads = rows.reduce((sum, row) => sum + row.appointmentLeadCount, 0);
   const totalCompletedLeads = rows.reduce((sum, row) => sum + row.completedLeadCount, 0);
-  const rowsWithLeadData = rows.filter((row) => row.leadCount > 0);
   const monthlyScoreValues = rows.flatMap((row) => (row.averageScore == null ? [] : [row.averageScore]));
   const averageMonthlyScore = average(monthlyScoreValues);
-  const averageMonthlyLeadCount = rowsWithLeadData.length ? totalLeads / rowsWithLeadData.length : 0;
+  const averageMonthlyLeadCount = monthlyComparison.averageCount;
   const maxLeadCount = Math.max(...rows.map((row) => row.leadCount), 1);
 
   return (
@@ -112,7 +117,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {conversionAudit ? <section className="mb-5 rounded-lg border bg-white p-4"><h2 className="font-semibold">Dönüşüm Kayıt Kontrolü</h2><pre className="mt-3 max-h-[70vh] overflow-auto whitespace-pre-wrap break-all text-xs">{conversionAudit}</pre></section> : null}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard title="Bu Yıl Toplam Başvuru" value={formatValue(totalLeads)} note="Hatalı form hariç" icon={MessageSquareText} />
-        <MetricCard title="Aylık Ortalama Talep" value={averageMonthlyLeadCount.toFixed(1)} note="Ay bazlı ortalama başvuru" icon={LineChart} />
+        <MetricCard title="Aylık Ortalama Talep" value={averageMonthlyLeadCount == null ? "—" : averageMonthlyLeadCount.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} note={`${monthlyComparison.completedMonthCount} tamamlanmış ay · Devam eden ay hariç`} icon={LineChart} />
         <MetricCard title="Randevuya Dönüşüm" value={formatPercent(ratio(totalAppointmentLeads, totalLeads))} note="Başvurudan randevuya" icon={CalendarCheck2} />
         <MetricCard title="Görüşme Gerçekleşme" value={formatPercent(ratio(totalCompletedLeads, totalAppointmentLeads))} note="Randevudan görüşmeye" icon={UsersRound} />
         <MetricCard title="Başvurudan Görüşmeye" value={formatPercent(ratio(totalCompletedLeads, totalLeads))} note="Toplam başvuru içinden" icon={UsersRound} />
@@ -127,19 +132,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </details>
       <Card className="mt-5 shadow-none">
         <CardHeader>
-          <CardTitle className="flex items-center justify-between gap-3 text-base">
+          <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-base">
             <span>Aylık Başvuru ve Randevu Dönüşüm Raporu</span>
-            {latestRow ? <Badge variant="secondary">Son ay değişimi: {formatPercent(latestRow.monthlyChange)}</Badge> : null}
+            {latestRow ? <Badge variant="secondary">İlk {currentComparison.elapsedDays} gün / ortalama: {formatPercent(latestRow.monthlyChange)}</Badge> : null}
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <p className="mb-3 text-xs text-[#65705f]">Bu ayın ilk {currentComparison.elapsedDays} günü: {formatValue(currentComparison.currentCount)} başvuru · {currentComparison.completedMonthCount} tamamlanmış ayın aynı gün aralığı ortalaması: {currentComparison.averageCount == null ? "—" : currentComparison.averageCount.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="text-xs uppercase text-[#65705f]">
                 <tr className="border-b border-[#edf0e9]">
                   <th className="px-3 py-3 font-medium">Ay</th>
                   <th className="px-3 py-3 font-medium">Başvuru</th>
-                  <th className="px-3 py-3 font-medium">Aylık Değişim</th>
+                  <th className="px-3 py-3 font-medium">Ortalamaya Göre Fark</th>
                   <th className="px-3 py-3 font-medium">Randevuya Dönüşüm</th>
                   <th className="px-3 py-3 font-medium">Görüşme Oranı</th>
                   <th className="px-3 py-3 font-medium">Başvurudan Görüşmeye</th>
@@ -198,19 +204,12 @@ async function safe<T>(promise: Promise<T>, fallback: T) {
 }
 
 function buildMonthRows(year: number, startMonthIndex: number, currentMonthIndex: number, leads: ReportLead[], scoreByCandidate: Map<string, number | null>, branchCandidateIds: ReadonlySet<string>, branchLeadIds: ReadonlySet<string>): MonthReportRow[] {
-  const leadCountsByMonth = new Map<string, number>();
-  for (const lead of leads) {
-    const key = monthKey(lead.leadDate);
-    leadCountsByMonth.set(key, (leadCountsByMonth.get(key) ?? 0) + 1);
-  }
-
   const visibleStartMonthIndex = Math.min(startMonthIndex, currentMonthIndex);
 
   return Array.from({ length: currentMonthIndex - visibleStartMonthIndex + 1 }, (_, index) => {
     const monthIndex = visibleStartMonthIndex + index;
     const date = new Date(year, monthIndex, 1);
     const key = monthKey(date);
-    const previousKey = monthKey(new Date(year, monthIndex - 1, 1));
     const monthLeads = leads.filter((lead) => monthKey(lead.leadDate) === key);
     const leadCount = monthLeads.length;
     const appointmentLeads = monthLeads.filter(hasCountableAppointment);
@@ -223,7 +222,7 @@ function buildMonthRows(year: number, startMonthIndex: number, currentMonthIndex
       key,
       label: date.toLocaleDateString("tr-TR", { month: "long", year: "numeric" }),
       leadCount,
-      monthlyChange: index === 0 ? 0 : percentChange(leadCount, leadCountsByMonth.get(previousKey) ?? 0),
+      monthlyChange: null,
       appointmentLeadCount: appointmentLeads.length,
       completedLeadCount: completedLeads.length,
       appointmentRate: ratio(appointmentLeads.length, leadCount),
@@ -244,7 +243,7 @@ function hasCompletedAppointment(lead: ReportLead) {
 }
 
 function monthKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  return leadReportDateParts(date).key;
 }
 
 function ratio(value: number, total: number) {
@@ -280,7 +279,8 @@ function MetricCard({ title, value, note, icon: Icon }: { title: string; value: 
   );
 }
 
-function ChangeBadge({ value }: { value: number }) {
+function ChangeBadge({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-[#65705f]">—</span>;
   const tone = value > 0 ? "bg-emerald-50 text-emerald-800" : value < 0 ? "bg-rose-50 text-rose-800" : "bg-[#f8faf6] text-[#65705f]";
   const sign = value > 0 ? "+" : "";
 
