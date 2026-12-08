@@ -1,0 +1,16 @@
+# Local build output and working artifacts, never application source.
+.next/
+node_modules/
+.npm-cache/
+coverage/
+tmp/
+output/
+outputs/
+*.tsbuildinfo
+*.log
+
+# Local credentials are supplied through Vercel environment settings.
+.env
+.env.*
+
+# Keep public assets, Prisma migrations, and build scripts available.

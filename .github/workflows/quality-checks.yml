@@ -1,0 +1,45 @@
+name: Kod ve build kontrolleri
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    name: TypeScript, test ve production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      VERCEL: "0"
+      VERCEL_ENV: development
+      DATABASE_URL: postgresql://build_only:build_only@127.0.0.1:5432/build_only
+      AUTH_SECRET: ci-only-placeholder-not-a-production-credential
+      META_INTEGRATION_ENABLED: "false"
+      TICIMAX_INTEGRATION_ENABLED: "false"
+      TICIMAX_WEBHOOK_ENABLED: "false"
+      TICIMAX_WRITEBACK_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Bagimliliklari kilit dosyasindan kur
+        run: npm ci
+      - name: Kod denetimi
+        run: npm run lint
+      - name: Birim ve regresyon testleri
+        run: npm test
+      - name: Production build (migration ve deploy yok)
+        run: npm run build
+      - name: TypeScript denetimi
+        run: npm run typecheck
+      - name: Paket sisme ve eksik runtime dosyasi kontrolu
+        run: node scripts/audit-build-storage.mjs .next tmp/build-storage.json --check

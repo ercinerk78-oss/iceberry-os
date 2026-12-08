@@ -6,6 +6,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingExcludes: {
+    "/*": ["./node_modules/.prisma/client/*.tmp*"],
+  },
   async headers() {
     return [{
       source: "/:path*",
