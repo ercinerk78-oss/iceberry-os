@@ -5,6 +5,9 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProductCreateForm } from "@/components/warehouse/product-create-form";
+import { ProductPriceEditor } from "@/components/warehouse/product-price-editor";
+import { requirePermission } from "@/lib/auth";
+import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/warehouse";
 
@@ -13,6 +16,8 @@ export const dynamic = "force-dynamic";
 const input = "h-10 rounded-lg border px-3";
 
 export default async function StockPage() {
+  const user = await requirePermission("warehouse");
+  const canEditPrices = hasPermissionWithOverrides(user.role, "stock_manage", user.permissions);
   const [warehouses, categories, products] = await Promise.all([
     prisma.warehouse.findMany({
       where: { isActive: true },
@@ -34,6 +39,7 @@ export default async function StockPage() {
         salePrice: true,
         purchasePrice: true,
         currency: true,
+        updatedAt: true,
         minimumStockLevel: true,
         unit: true,
         category: { select: { name: true } },
@@ -153,7 +159,8 @@ export default async function StockPage() {
                             <Link href={`/warehouse/stock/labels/${product.id}`}>Etiket</Link>
                           </Button>
                         </td>
-                        <td className="p-3">
+                        <td className="space-y-2 p-3">
+                          {canEditPrices && <ProductPriceEditor product={{ id: product.id, name: product.name, sku: product.sku, unit: product.unit, currency: product.currency, purchasePrice: product.purchasePrice, salePrice: product.salePrice, updatedAt: product.updatedAt.toISOString() }} />}
                           <form action={archiveProduct.bind(null, product.id)}>
                             <Button size="sm" variant="destructive">Pasife Al</Button>
                           </form>
@@ -172,7 +179,8 @@ export default async function StockPage() {
                         <td className="p-3">{money(product.salePrice, product.currency)}</td>
                         <td className="p-3">{money(0, product.currency)}</td>
                         <td />
-                        <td className="p-3">
+                        <td className="space-y-2 p-3">
+                          {canEditPrices && <ProductPriceEditor product={{ id: product.id, name: product.name, sku: product.sku, unit: product.unit, currency: product.currency, purchasePrice: product.purchasePrice, salePrice: product.salePrice, updatedAt: product.updatedAt.toISOString() }} />}
                           <form action={archiveProduct.bind(null, product.id)}>
                             <Button size="sm" variant="destructive">Pasife Al</Button>
                           </form>
