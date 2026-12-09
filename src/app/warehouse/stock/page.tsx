@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-import { adjustStock, archiveProduct, saveMinimumStockLevel } from "@/app/orders/actions";
+import { adjustStock, saveMinimumStockLevel } from "@/app/orders/actions";
+import { Save } from "lucide-react";
+import { ArchiveProductButton } from "@/components/warehouse/archive-product-button";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +44,6 @@ export default async function StockPage() {
         updatedAt: true,
         minimumStockLevel: true,
         unit: true,
-        category: { select: { name: true } },
         stocks: {
           select: {
             id: true,
@@ -124,11 +125,12 @@ export default async function StockPage() {
             </div>
           </div>
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-sm">
+          <table className="w-full min-w-[1000px] table-fixed text-xs xl:text-[13px] [&_td]:break-words [&_td]:px-2 [&_td]:py-3">
+            <colgroup>{[17, 6, 6, 6, 8, 9, 6, 9, 6, 9, 7, 11].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
             <thead className="bg-[#f1f4ef]">
               <tr>
-                {["Ürün", "SKU (Ürün Stok Kodu)", "Kategori", "Depo", "Fiziksel", "Rezerve", "Kullanılabilir", "Minimum", "Alış Fiyatı", "Alıştan Stok Değeri", "Satış Fiyatı", "Satıştan Stok Değeri", "Etiket", "İşlem"].map((header) => (
-                  <th key={header} className="p-3 text-left">
+                {["Ürün", "SKU Stok Kodu", "Fiziksel Stok", "Rezerve Stok", "Kullanılabilir Stok", "Minimum Eşik", "Alış Fiyatı", "Alıştan Stok Değeri", "Satış Fiyatı", "Satıştan Stok Değeri", "Depo", "İşlem ve Etiket"].map((header) => (
+                  <th key={header} className="break-words px-2 py-3 text-left">
                     {header}
                   </th>
                 ))}
@@ -146,8 +148,6 @@ export default async function StockPage() {
                           {product.name}
                         </td>
                         <td className="p-3">{product.sku}</td>
-                        <td className="p-3">{product.category.name}</td>
-                        <td className="p-3">{stock.warehouse.name}</td>
                         <td className="p-3">{stock.quantity}</td>
                         <td className="p-3">{stock.reservedQuantity}</td>
                         <td className="p-3 font-semibold">{stock.availableQuantity}</td>
@@ -159,16 +159,11 @@ export default async function StockPage() {
                         <td className="p-3">{money(stock.quantity * product.purchasePrice, product.currency)}</td>
                         <td className="p-3">{money(product.salePrice, product.currency)}</td>
                         <td className="p-3">{money(stock.quantity * product.salePrice, product.currency)}</td>
-                        <td className="p-3">
-                          <Button asChild size="sm" variant="outline">
-                            <Link href={`/warehouse/stock/labels/${product.id}`}>Etiket</Link>
-                          </Button>
-                        </td>
+                        <td className="p-3">{stock.warehouse.name}</td>
                         <td className="space-y-2 p-3">
                           {canEditPrices && <ProductPriceEditor product={{ id: product.id, name: product.name, sku: product.sku, unit: product.unit, currency: product.currency, purchasePrice: product.purchasePrice, salePrice: product.salePrice, updatedAt: product.updatedAt.toISOString() }} />}
-                          <form action={archiveProduct.bind(null, product.id)}>
-                            <Button size="sm" variant="destructive">Pasife Al</Button>
-                          </form>
+                          <Button asChild size="sm" variant="outline"><Link href={`/warehouse/stock/labels/${product.id}`}>Etiket</Link></Button>
+                          {canEditPrices && <ArchiveProductButton productId={product.id} productName={product.name} />}
                         </td>
                       </tr>
                     ))
@@ -176,19 +171,17 @@ export default async function StockPage() {
                       <tr key={product.id} className="border-t">
                         <td className="p-3 font-semibold">{product.name}</td>
                         <td className="p-3">{product.sku}</td>
-                        <td className="p-3">{product.category.name}</td>
-                        <td colSpan={4} className="p-3 text-amber-700">Henüz stok kaydı yok.</td>
+                        <td colSpan={3} className="p-3 text-amber-700">Henüz stok kaydı yok.</td>
                         <td className="p-3"><MinimumStockForm product={product} /></td>
                         <td className="p-3">{money(product.purchasePrice, product.currency)}</td>
                         <td className="p-3">{money(0, product.currency)}</td>
                         <td className="p-3">{money(product.salePrice, product.currency)}</td>
                         <td className="p-3">{money(0, product.currency)}</td>
-                        <td />
+                        <td className="p-3">-</td>
                         <td className="space-y-2 p-3">
                           {canEditPrices && <ProductPriceEditor product={{ id: product.id, name: product.name, sku: product.sku, unit: product.unit, currency: product.currency, purchasePrice: product.purchasePrice, salePrice: product.salePrice, updatedAt: product.updatedAt.toISOString() }} />}
-                          <form action={archiveProduct.bind(null, product.id)}>
-                            <Button size="sm" variant="destructive">Pasife Al</Button>
-                          </form>
+                          <Button asChild size="sm" variant="outline"><Link href={`/warehouse/stock/labels/${product.id}`}>Etiket</Link></Button>
+                          {canEditPrices && <ArchiveProductButton productId={product.id} productName={product.name} />}
                         </td>
                       </tr>,
                     ],
@@ -197,7 +190,7 @@ export default async function StockPage() {
             <tfoot className="border-t bg-[#f1f4ef] font-semibold">
               {Array.from(totals, ([currency, total]) => (
                 <tr key={currency}>
-                  <th colSpan={9} scope="row" className="p-3 text-left">Toplam stok değeri ({currency})</th>
+                  <th colSpan={7} scope="row" className="p-3 text-left">Toplam stok değeri ({currency})</th>
                   <td className="p-3">{money(total.purchase, currency)}</td>
                   <td />
                   <td className="p-3">{money(total.sale, currency)}</td>
@@ -216,9 +209,9 @@ export default async function StockPage() {
 
 function MinimumStockForm({ product }: { product: { id: string; name: string; minimumStockLevel: number } }) {
   return (
-    <form action={saveMinimumStockLevel.bind(null, product.id)} className="flex items-center gap-2">
-      <input name="minimumStockLevel" aria-label={`${product.name} minimum stok`} type="number" min="0" step="any" required defaultValue={product.minimumStockLevel} className="h-8 w-20 rounded border px-2" />
-      <Button size="sm" variant="outline">Kaydet</Button>
+    <form action={saveMinimumStockLevel.bind(null, product.id)} className="flex flex-wrap items-center gap-1">
+      <input name="minimumStockLevel" aria-label={`${product.name} minimum stok`} type="number" min="0" step="any" required defaultValue={product.minimumStockLevel} className="h-8 w-14 rounded border px-2" />
+      <Button size="icon-sm" variant="outline" title="Minimum stok eşiğini kaydet" aria-label={`${product.name} minimum stok eşiğini kaydet`}><Save className="size-4" /></Button>
     </form>
   );
 }
