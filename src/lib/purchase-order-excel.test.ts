@@ -60,8 +60,9 @@ test("export removes delivery, contact and approval notes and never freezes or r
   assert.equal(sheet.getCell("C5").value, "Ayanoğlu Mahallesi, 1928 Sokak No: 8A Iceberry Global Merkez 07020 Kepez / ANTALYA");
   const content = JSON.stringify(sheet.getSheetValues());
   for (const removed of ["BEKLENEN TESLİM TARİHİ", "İrtibat No", sampleOrder.supplier.phone!, "Son Notlar", sampleOrder.approvals[0].comment!]) assert.equal(content.includes(removed), false);
-  assert.ok(content.includes("Sipariş Notu"));
-  assert.ok(content.includes(sampleOrder.notes!));
+  assert.ok(!content.includes("Sipariş Notu"));
+  assert.ok(!content.includes(sampleOrder.notes!));
+  assert.ok(!content.includes(sampleOrder.items[0].notes!));
   assert.ok(sheet.views.every(view => view.state === "normal"));
   assert.equal(sheet.pageSetup.printTitlesRow, undefined);
   assert.equal(sheet.getCell("B7").value, "ÜRÜN ADI");
@@ -84,4 +85,23 @@ test("JPG omits hidden fields and retains discounted totals from the workbook", 
   assert.ok(text.includes(sampleOrder.items[0].productName));
   assert.ok(model.cells.every(cell => cell.width > 0 && cell.height > 0 && cell.x >= 0 && cell.y >= 0));
   assert.ok(model.width > 800 && model.height > 200);
+});
+
+test("internal stock notes are absent from both Excel cells and the JPG model, not merely hidden", async () => {
+  const internalNote = "INTERNAL-STOCK-93821: depoda 420 adet mevcut";
+  const lineNote = "INTERNAL-LINE-62510: depodaki stok 17";
+  const input = { ...sampleOrder, notes: internalNote, items: [{ ...sampleOrder.items[0], notes: lineNote }] };
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await purchaseOrderExcel(input));
+  const sheet = book.worksheets[0];
+  const excelContent = JSON.stringify(sheet.model);
+  const imageContent = JSON.stringify(await purchaseOrderImage(input));
+  for (const text of [internalNote, lineNote, "Sipariş Notu", '"Not"']) {
+    assert.equal(excelContent.includes(text), false);
+    assert.equal(imageContent.includes(text), false);
+  }
+  assert.ok(sheet.model.merges.includes("H7:I7"));
+  assert.ok(sheet.model.merges.includes("H8:I8"));
+  assert.equal(sheet.getCell("H8").result, 124678.44);
+  assert.equal(sheet.getCell("I13").result, 124678.44);
 });

@@ -54,8 +54,9 @@ export async function purchaseOrderWorkbook(order: PurchaseOrderExcelInput) {
   sheet.getRow(5).height = sheet.getRow(6).height = 25;
   const headerRow = 7;
   const firstItemRow = headerRow + 1;
-  const headers = ["ÜRÜN ADI","MİKTAR","BİRİM","Birim Fiyat","KDV (%)","İskonto (%)","Toplam","Not"];
+  const headers = ["ÜRÜN ADI","MİKTAR","BİRİM","Birim Fiyat","KDV (%)","İskonto (%)","Toplam"];
   sheet.getRow(headerRow).values = [undefined, ...headers];
+  sheet.mergeCells(`H${headerRow}:I${headerRow}`);
   sheet.getRow(headerRow).height = 34;
   const currency = order.currency.toUpperCase().replace(/[^A-Z]/g, "") || "TRY";
   const currencyFormat = `#,##0.00 "${currency}"`;
@@ -64,7 +65,8 @@ export async function purchaseOrderWorkbook(order: PurchaseOrderExcelInput) {
     const price = Number(item.unitPrice.toString()), vat = Number(item.vatRate.toString()), discount = Number(item.discountRate.toString());
     if (![item.orderedQuantity,price,vat,discount].every(Number.isFinite)) throw new Error("Sipariş sayısal alanları geçersiz.");
     const amounts = calculatePurchaseLine({ quantity: item.orderedQuantity, unitPrice: price, vatRate: vat, discountRate: discount });
-    sheet.getRow(row).values = [undefined, item.productName.trim(), item.orderedQuantity, item.unit, price, vat, discount, null, item.notes ?? ""];
+    sheet.getRow(row).values = [undefined, item.productName.trim(), item.orderedQuantity, item.unit, price, vat, discount, null];
+    sheet.mergeCells(`H${row}:I${row}`);
     const formulas = {
       J: [`ROUND(C${row}*E${row},2)`, amounts.lineSubtotal],
       K: [`ROUND(J${row}*G${row}/100,2)`, amounts.lineDiscount],
@@ -77,7 +79,7 @@ export async function purchaseOrderWorkbook(order: PurchaseOrderExcelInput) {
     sheet.getCell(`C${row}`).numFmt = "General";
     for (const col of ["E","H"]) sheet.getCell(`${col}${row}`).numFmt = currencyFormat;
     for (const col of ["F","G"]) sheet.getCell(`${col}${row}`).numFmt = '0.00"%"';
-    sheet.getRow(row).height = Math.max(32, Math.ceil(item.productName.length/35)*14, Math.ceil((item.notes ?? "").length/18)*14);
+    sheet.getRow(row).height = Math.max(32, Math.ceil(item.productName.length/35)*14);
     return amounts;
   });
   const totals = calculatePurchaseTotals(calculated);
@@ -98,13 +100,6 @@ export async function purchaseOrderWorkbook(order: PurchaseOrderExcelInput) {
     merged(`B${line}:J${line}`, "Uyarı: Hesaplanan toplam ile sistemde kayıtlı toplam farklı. Sipariş mutabakatını kontrol edin.");
     sheet.getRow(line++).height = 34;
   }
-  function note(label: ExcelJS.CellValue, text: string) {
-    sheet.getCell(line,2).value = label;
-    merged(`C${line}:J${line}`, text);
-    sheet.getRow(line).height = Math.min(400,Math.max(26,Math.ceil(text.length/75)*16));
-    line++;
-  }
-  if (order.notes) { line++; note("Sipariş Notu", order.notes); }
   for (let row=1;row<line;row++) {
     for (let col=2;col<=10;col++) {
       const cell = sheet.getCell(row,col);
