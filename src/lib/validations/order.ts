@@ -22,6 +22,7 @@ export const productSchema = z.object({
   sku: z.string().min(2, "SKU zorunludur."),
   barcode: z.string().optional(),
   categoryId: z.string().min(1, "Kategori seçmelisiniz."),
+  supplierId: z.string().trim().max(100, "Tedarikçi seçimini kontrol edin.").optional().transform(value => value || undefined),
   unit: z.string().min(1),
   vatRate: optionalMoney,
   purchasePrice: optionalMoney,

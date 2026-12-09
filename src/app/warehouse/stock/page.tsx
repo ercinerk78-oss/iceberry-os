@@ -18,7 +18,7 @@ const input = "h-10 rounded-lg border px-3";
 export default async function StockPage() {
   const user = await requirePermission("warehouse");
   const canEditPrices = hasPermissionWithOverrides(user.role, "stock_manage", user.permissions);
-  const [warehouses, categories, products] = await Promise.all([
+  const [warehouses, categories, products, suppliers] = await Promise.all([
     prisma.warehouse.findMany({
       where: { isActive: true },
       select: { id: true, name: true },
@@ -56,6 +56,11 @@ export default async function StockPage() {
       },
       orderBy: { name: "asc" },
     }),
+    prisma.supplier.findMany({
+      where: { archivedAt: null, status: "ACTIVE" },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   const totals = new Map<string, { purchase: number; sale: number }>();
@@ -76,7 +81,7 @@ export default async function StockPage() {
               <CardTitle>Yeni Ürün</CardTitle>
             </CardHeader>
             <CardContent>
-              <ProductCreateForm categories={categories} />
+              <ProductCreateForm categories={categories} suppliers={suppliers} />
             </CardContent>
           </Card>
 

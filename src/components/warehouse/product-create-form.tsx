@@ -13,7 +13,7 @@ type CategoryOption = {
 const initialState: ActionResult = { ok: false, message: "" };
 const input = "h-10 rounded-lg border px-3";
 
-export function ProductCreateForm({ categories }: { categories: CategoryOption[] }) {
+export function ProductCreateForm({ categories, suppliers }: { categories: CategoryOption[]; suppliers: CategoryOption[] }) {
   const [state, action, pending] = useActionState(createProduct, initialState);
 
   return (
@@ -29,6 +29,12 @@ export function ProductCreateForm({ categories }: { categories: CategoryOption[]
           </option>
         ))}
       </select>
+      <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Tedarikçi
+        <select name="supplierId" defaultValue="" disabled={pending} className={`${input} w-full min-w-0 bg-white font-normal`}>
+          <option value="">Tedarikçi sonra seçilecek</option>
+          {suppliers.map(supplier => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+        </select>
+      </label>
       <input name="unit" defaultValue="Adet" className={input} />
       <input name="vatRate" type="number" defaultValue="20" className={input} />
       <input name="purchasePrice" type="number" step="0.01" placeholder="Alış fiyatı" className={input} />
