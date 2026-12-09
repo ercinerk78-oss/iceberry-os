@@ -22,7 +22,7 @@ type Row = {
   items: (TrackedShortage & { id?: string; productName?: string; unit?: string; sourceSubstitutions?: { status: string }[] })[];
 };
 
-export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: boolean }) {
+export function OrderTable({ orders, admin = false, canApprove = admin }: { orders: Row[]; admin?: boolean; canApprove?: boolean }) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-white">
       <table className="w-full min-w-[850px] text-sm">
@@ -63,7 +63,7 @@ export function OrderTable({ orders, admin = false }: { orders: Row[]; admin?: b
                   <Button asChild size="sm" variant="outline">
                     <Link href={admin ? `/orders/admin/${order.id}` : `/warehouse/orders/${order.id}`}>İncele</Link>
                   </Button>
-                  {admin && order.status === "SUBMITTED" ? (
+                  {admin && canApprove && order.status === "SUBMITTED" ? (
                     <OrderApprovalButton orderId={order.id} />
                   ) : null}
                 </div>

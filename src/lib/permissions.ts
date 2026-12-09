@@ -55,6 +55,7 @@ export type Permission =
   | "openings"
   | "orders"
   | "order_admin"
+  | "order_shortages"
   | "procurement"
   | "warehouse"
   | "reports"
@@ -102,6 +103,7 @@ const all: Permission[] = [
   "openings",
   "orders",
   "order_admin",
+  "order_shortages",
   "procurement",
   "warehouse",
   "reports",
@@ -154,6 +156,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "locations.view_financials", label: "Lokasyon Finansalları", description: "Lokasyon finansal bilgilerini görüntüler.", group: "Lokasyon" },
   { key: "orders", label: "Bayi Siparişleri", description: "Bayi sipariş ekranlarına erişir.", group: "Depo ve Lojistik" },
   { key: "order_admin", label: "Sipariş Yönetimi", description: "Merkez sipariş yönetimi işlemlerini yapar.", group: "Depo ve Lojistik" },
+  { key: "order_shortages", label: "Eksik Sevk ve Muadil Yönetimi", description: "Merkez siparişleri görüntüler; eksik sevk ve muadil bağlantılarını yönetir. Sipariş onayı veya iptal yetkisi vermez.", group: "Depo ve Lojistik" },
   { key: "procurement", label: "Satın Alma", description: "Satın alma ve tedarikçi modülünü kullanır.", group: "Satın Alma" },
   { key: "warehouse", label: "Depo", description: "Depo ekranlarına erişir.", group: "Depo ve Lojistik" },
   { key: "stock_manage", label: "Stok Yönetimi", description: "Stok hareketleri ve stok yönetimini yapar.", group: "Depo ve Lojistik" },
@@ -174,8 +177,8 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
 export const ALL_PERMISSIONS = all;
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
-  GENERAL_MANAGER: all.filter((permission) => permission !== "franchisees"),
-  OPERATIONS_MANAGER: all.filter((permission) => !["settings", "users", "franchisees", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
+  GENERAL_MANAGER: all.filter((permission) => !["franchisees", "order_shortages"].includes(permission)),
+  OPERATIONS_MANAGER: all.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
   FRANCHISE_MANAGER: ["dashboard", "branch_portal", "tasks", "documents", "branches", "branch_revenue", "openings", "operations", "locations.view", "locations.link_lead", "academy.view", "academy.assign", "academy.reports"],
   WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view"],
   MUHASEBE: ["dashboard", "orders", "order_admin", "procurement", "invoice", "integrations", "reports", "finance", "openings", "documents"],

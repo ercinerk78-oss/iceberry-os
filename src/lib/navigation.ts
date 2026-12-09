@@ -1,4 +1,5 @@
 import { hasPermissionWithOverrides, routePermission, type Permission } from "@/lib/permissions";
+import { canManageOrderShortages } from "@/lib/order-access";
 
 export type NavigationIconKey =
   | "Bell"
@@ -163,7 +164,7 @@ export function visibleNavigationForRole(role: string, permissions?: readonly Pe
   const groups = navigationGroups
     .map((group) => ({
       ...group,
-      children: group.children.filter((child) => hasPermissionWithOverrides(role, child.permission, permissions)),
+      children: group.children.filter((child) => child.permission === "order_admin" ? canManageOrderShortages(role, permissions) : hasPermissionWithOverrides(role, child.permission, permissions)),
     }))
     .filter((group) => group.children.length > 0);
 

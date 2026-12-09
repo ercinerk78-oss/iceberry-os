@@ -90,7 +90,7 @@ test("customer warnings scope branch and retail separately, exclude current/draf
 
 test("shortage actions and warning endpoint authorize before accessing customer data", () => {
   const action = readFileSync(new URL("../app/orders/admin/shortage-actions.ts", import.meta.url), "utf8");
-  assert.ok(action.indexOf('requirePermission("order_admin")') < action.indexOf("await completeOrderShortage"));
+  assert.ok(action.indexOf('await requireOrderShortagePermission()') >= 0 && action.indexOf('await requireOrderShortagePermission()') < action.indexOf("await completeOrderShortage"));
   assert.match(action, /confirmed: z.literal\(true\)/);
   const api = readFileSync(new URL("../app/api/orders/shortages/route.ts", import.meta.url), "utf8");
   assert.ok(api.indexOf("if (!user)") < api.indexOf("await loadCustomerShortages"));

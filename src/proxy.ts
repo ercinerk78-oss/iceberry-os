@@ -19,6 +19,7 @@ type Permission =
   | "openings"
   | "orders"
   | "order_admin"
+  | "order_shortages"
   | "procurement"
   | "warehouse"
   | "reports"
@@ -66,6 +67,7 @@ const allPermissions: Permission[] = [
   "openings",
   "orders",
   "order_admin",
+  "order_shortages",
   "procurement",
   "warehouse",
   "reports",
@@ -94,8 +96,8 @@ const allPermissions: Permission[] = [
 ];
 
 const rolePermissions: Record<string, readonly Permission[]> = {
-  GENERAL_MANAGER: allPermissions.filter((permission) => permission !== "franchisees"),
-  OPERATIONS_MANAGER: allPermissions.filter((permission) => !["settings", "users", "franchisees", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
+  GENERAL_MANAGER: allPermissions.filter((permission) => !["franchisees", "order_shortages"].includes(permission)),
+  OPERATIONS_MANAGER: allPermissions.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
   FRANCHISE_MANAGER: ["dashboard", "branch_portal", "tasks", "documents", "branches", "branch_revenue", "openings", "operations", "locations.view", "locations.link_lead", "academy.view", "academy.assign", "academy.reports"],
   WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view"],
   MUHASEBE: ["dashboard", "orders", "order_admin", "procurement", "invoice", "integrations", "reports", "finance", "openings", "documents"],
@@ -210,7 +212,8 @@ export async function proxy(request: NextRequest) {
   if (!session) return loginRedirect(request);
 
   const permission = routePermission(path);
-  if (permission && !hasRoutePermission(session.role, permission, session.permissions)) {
+  const shortageRouteAccess = permission === "order_admin" && hasRoutePermission(session.role, "order_shortages", session.permissions);
+  if (permission && !hasRoutePermission(session.role, permission, session.permissions) && !shortageRouteAccess) {
     return NextResponse.redirect(new URL("/unauthorized", request.url));
   }
 

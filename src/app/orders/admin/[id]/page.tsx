@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { requirePermission } from "@/lib/auth";
+import { requireOrderShortagePermission } from "@/lib/auth";
+import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { priceEditBlockReason } from "@/lib/order-pricing";
 import { OrderPriceEditor } from "@/components/orders/order-price-editor";
 import { orderShortageState } from "@/lib/order-shortage-tracking";
@@ -21,7 +22,8 @@ import { dateTime, money, ORDER_STATUSES, warehouseLabel } from "@/lib/warehouse
 export const dynamic = "force-dynamic";
 
 export default async function OrderAdminDetail({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("order_admin");
+  const user = await requireOrderShortagePermission();
+  const canAdmin = hasPermissionWithOverrides(user.role, "order_admin", user.permissions);
   const { id } = await params;
   const order = await prisma.franchiseOrder.findUnique({
     where: { id, status: { notIn: ["DRAFT", "DRAFT_CANCELLED"] } },
@@ -124,7 +126,7 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
             </section>
           ) : null}
 
-          <OrderPriceEditor key={order.updatedAt.toISOString()} orderId={order.id} updatedAt={order.updatedAt.toISOString()} items={order.items} grandTotal={order.grandTotal} currency={order.currency} blockedReason={priceEditBlockReason(order)} />
+          {canAdmin ? <OrderPriceEditor key={order.updatedAt.toISOString()} orderId={order.id} updatedAt={order.updatedAt.toISOString()} items={order.items} grandTotal={order.grandTotal} currency={order.currency} blockedReason={priceEditBlockReason(order)} /> : null}
 
           <Card className="shadow-none">
             <CardHeader>
@@ -150,7 +152,7 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
             </CardContent>
           </Card>
 
-          <Card className="shadow-none">
+          {canAdmin ? <Card className="shadow-none">
             <CardHeader>
               <CardTitle>İşlemler</CardTitle>
             </CardHeader>
@@ -185,7 +187,7 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
                 </form>
               ) : null}
             </CardContent>
-          </Card>
+          </Card> : null}
         </div>
 
         <Card className="h-fit shadow-none">

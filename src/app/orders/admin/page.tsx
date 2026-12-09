@@ -3,7 +3,8 @@ import { OrderTable } from "@/components/orders/order-table";
 import { prisma } from "@/lib/prisma";
 import { containsInsensitive } from "@/lib/search";
 import { ORDER_STATUSES, warehouseLabel } from "@/lib/warehouse";
-import { requirePermission } from "@/lib/auth";
+import { requireOrderShortagePermission } from "@/lib/auth";
+import { hasPermissionWithOverrides } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,8 @@ export default async function AdminOrders({
   searchParams: Promise<{ status?: string; q?: string }>;
 }) {
   const params = await searchParams;
-  await requirePermission("order_admin");
+  const user = await requireOrderShortagePermission();
+  const canApprove = hasPermissionWithOverrides(user.role, "order_admin", user.permissions);
   const orders = await prisma.franchiseOrder.findMany({
     where: {
       status: params.status && !["DRAFT", "DRAFT_CANCELLED"].includes(params.status) ? params.status : { notIn: ["DRAFT", "DRAFT_CANCELLED"] },
@@ -58,7 +60,7 @@ export default async function AdminOrders({
           </select>
           <button className="rounded-lg bg-[#17201b] px-4 text-white">Filtrele</button>
         </form>
-        <OrderTable orders={orders} admin />
+        <OrderTable orders={orders} admin canApprove={canApprove} />
       </div>
     </AppShell>
   );

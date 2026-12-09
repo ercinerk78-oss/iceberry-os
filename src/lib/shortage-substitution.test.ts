@@ -173,7 +173,7 @@ test("shipment locks source and replacement orders consistently and rejects a ch
 
 test("actions are authorized and stock settlement happens inside the existing shipment transaction", () => {
   const actions = readFileSync(new URL("../app/orders/admin/substitution-actions.ts", import.meta.url), "utf8");
-  assert.ok(actions.indexOf('requirePermission("order_admin")') < actions.indexOf("await createShortageSubstitution"));
+  assert.ok(actions.indexOf('await requireOrderShortagePermission()') >= 0 && actions.indexOf('await requireOrderShortagePermission()') < actions.indexOf("await createShortageSubstitution"));
   const stock = readFileSync(new URL("./order-service.ts", import.meta.url), "utf8").split("export async function shipOrder(")[1];
   assert.ok(stock.indexOf("await lockShipmentSubstitutionOrders") < stock.indexOf("await shipReservedStock"));
   assert.ok(stock.indexOf("await tx.shipmentItem.create") < stock.indexOf("await settleShipmentSubstitutions"));
