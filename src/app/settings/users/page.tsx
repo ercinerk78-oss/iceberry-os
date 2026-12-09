@@ -195,6 +195,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   </label>
                   <input name="password" type="hidden" value="" />
                   <label className="flex items-center gap-2 text-sm"><input name="orderAccess" type="checkbox" defaultChecked={user.orderAccess} />Bayi Siparişleri erişimi (merkez personeli)</label>
+                  <label className="flex items-center gap-2 text-sm"><input name="orderShortageAccess" type="checkbox" defaultChecked={user.orderShortageAccess} />Merkez sipariş: yalnız eksik sevk ve muadil yönetimi (onay, iptal ve fatura yetkisi yok)</label>
                   <Button variant="outline">Kaydet</Button>
                 </form>
 

@@ -3925,6 +3925,7 @@ model User {
   branchUsers                 BranchUser[]
   assignedBranchTasks         BranchTask[]          @relation("BranchTaskAssignedUser")
   orderAccess                 Boolean               @default(false)
+  orderShortageAccess         Boolean               @default(false)
   createdBranchTasks          BranchTask[]          @relation("BranchTaskCreatedBy")
   reviewedBranchTasks         BranchTask[]          @relation("BranchTaskReviewer")
   taskEvidence                TaskEvidence[]

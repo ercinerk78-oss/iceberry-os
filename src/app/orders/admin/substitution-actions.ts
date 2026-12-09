@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { requirePermission } from "@/lib/auth";
+import { requireOrderShortagePermission } from "@/lib/auth";
 import { reportError } from "@/lib/error-reporting";
 import { changeShortageSubstitution, createShortageSubstitution } from "@/lib/shortage-substitution-service";
 import { shortageSubstitutionSchema, SubstitutionError } from "@/lib/shortage-substitution";
@@ -16,14 +16,14 @@ function failure(error: unknown) {
   return { ok: false, message: "Bağlantı güncellenemedi veya eş zamanlı değişti. Sayfayı yenileyerek kontrol edin." };
 }
 export async function saveShortageSubstitution(raw: unknown) {
-  const user = await requirePermission("order_admin");
+  const user = await requireOrderShortagePermission();
   const parsed = shortageSubstitutionSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Sipariş, muadil ürün, miktar ve en az 3 karakterlik açıklamayı kontrol edin." };
   try { await createShortageSubstitution(parsed.data, { id: user.id, name: user.name }); refresh(); return { ok: true, message: "Muadil bağlantısı kaydedildi. Yeterli fiili sevk varsa eski eksik kapatıldı; yoksa muadil sevki bekleniyor." }; }
   catch (error) { return failure(error); }
 }
 export async function runShortageSubstitution(raw: unknown) {
-  const user = await requirePermission("order_admin");
+  const user = await requireOrderShortagePermission();
   const parsed = z.object({ id: z.string().min(1).max(100), command: z.enum(["check", "cancel"]) }).strict().safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Muadil bağlantısı seçilmedi." };
   try {

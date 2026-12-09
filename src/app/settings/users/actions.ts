@@ -113,6 +113,7 @@ export async function updateUser(id: string, formData: FormData) {
         role: data.role,
         roleId: role.id,
         orderAccess: formData.get("orderAccess") === "on" && !branchScopedRoles.has(data.role),
+        orderShortageAccess: formData.get("orderShortageAccess") === "on" && !branchScopedRoles.has(data.role),
         sessionVersion: { increment: 1 },
         ...(passwordHash ? { passwordHash } : {}),
       },

@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 
 import { audit, clearSession, currentUser, setSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
-import { homeForRole, normalizePermissions } from "@/lib/permissions";
+import { homeForRole } from "@/lib/permissions";
+import { userOrderPermissions } from "@/lib/order-access";
 import { prisma } from "@/lib/prisma";
 import { authSecret } from "@/lib/auth-secret";
 import { loginSchema } from "@/lib/validations/login";
@@ -42,10 +43,7 @@ export async function login(_state: LoginState, fd: FormData): Promise<LoginStat
   }
   if (!user.isActive) return { error: "Kullanıcı hesabınız pasif durumda. Yöneticinizle görüşün." };
 
-  const permissions = normalizePermissions([
-    ...normalizePermissions(user.roleRecord?.permissions, user.role),
-    ...(user.orderAccess ? ["orders"] : []),
-  ], user.role);
+  const permissions = userOrderPermissions({ ...user, rolePermissions: user.roleRecord?.permissions });
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await setSession({ id: user.id, role: user.role, passwordHash: user.passwordHash, sessionVersion: user.sessionVersion, permissions }, fd.get("remember") === "on");
   await audit("LOGIN", "User", user.id, "Kullanıcı giriş yaptı.", user.id);

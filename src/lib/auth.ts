@@ -2,12 +2,13 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { hasPermissionWithOverrides, homeForRole, normalizePermissions, type Permission } from "@/lib/permissions";
+import { hasPermissionWithOverrides, homeForRole, type Permission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 import { authSecret } from "@/lib/auth-secret";
 import { matchesSessionCredentials, sessionCredentialTag } from "@/lib/session-credentials";
 import { sessionVersionMatches } from "@/lib/session-version";
+import { canManageOrderShortages, userOrderPermissions } from "@/lib/order-access";
 
 export const currentUser = cache(async () => {
   const secret = authSecret();
@@ -27,6 +28,7 @@ export const currentUser = cache(async () => {
       sessionVersion: true,
       isActive: true,
       orderAccess: true,
+      orderShortageAccess: true,
       roleRecord: { select: { permissions: true } },
     },
   });
@@ -34,10 +36,7 @@ export const currentUser = cache(async () => {
   if (!user) return null;
   if (!sessionVersionMatches(payload.sessionVersion, user.sessionVersion)) return null;
 
-  const permissions = normalizePermissions([
-    ...normalizePermissions(user.roleRecord?.permissions, user.role),
-    ...(user.orderAccess ? ["orders"] : []),
-  ], user.role);
+  const permissions = userOrderPermissions({ ...user, rolePermissions: user.roleRecord?.permissions });
   if (!matchesSessionCredentials(payload.credentialTag, { ...user, permissions }, secret)) return null;
 
   return {
@@ -53,6 +52,12 @@ export const currentUser = cache(async () => {
 export async function requireUser() {
   const user = await currentUser();
   if (!user) redirect("/api/auth/clear");
+  return user;
+}
+
+export async function requireOrderShortagePermission() {
+  const user = await requireUser();
+  if (!canManageOrderShortages(user.role, user.permissions)) throw new Error("Eksik sevk yönetimi için yetkiniz bulunmuyor.");
   return user;
 }
 
