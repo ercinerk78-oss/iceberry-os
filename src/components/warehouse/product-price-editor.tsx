@@ -34,7 +34,7 @@ export function ProductPriceEditor({ product }: { product: Product }) {
   }
 
   return <div className="space-y-2">
-    {!open ? <Button size="sm" variant="outline" onClick={() => {
+    {!open ? <Button size="sm" variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal px-2 text-xs" onClick={() => {
       setPurchase(productPriceInput(product.purchasePrice)); setSale(productPriceInput(product.salePrice));
       setVersion(product.updatedAt); setMessage(""); setOpen(true);
     }} aria-label={`${product.name} fiyatlarını düzenle`}><Pencil className="size-4" />Fiyat Düzenle</Button> :

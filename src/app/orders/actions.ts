@@ -267,8 +267,8 @@ export async function createProduct(_: ActionResult, formData: FormData): Promis
 }
 
 export async function archiveProduct(productId: string, formData: FormData) {
-  void formData;
   const user = await requirePermission("stock_manage");
+  if (formData.get("confirmArchive") !== "yes") throw new Error("Ürünü pasife almak için onay gerekli.");
   const product = await prisma.product.findFirst({
     where: { id: productId, archivedAt: null },
     select: { id: true, name: true, sku: true },
