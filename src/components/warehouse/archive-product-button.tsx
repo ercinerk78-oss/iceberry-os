@@ -15,5 +15,5 @@ export function ArchiveProductButton({ productId, productName }: { productId: st
 
 function ArchiveSubmit() {
   const { pending } = useFormStatus();
-  return <Button size="sm" variant="destructive" disabled={pending}>{pending ? "İşleniyor..." : "Pasife Al"}</Button>;
+  return <Button size="sm" variant="destructive" className="h-auto min-h-8 max-w-full whitespace-normal px-2 text-xs" disabled={pending}>{pending ? "İşleniyor..." : "Pasife Al"}</Button>;
 }
