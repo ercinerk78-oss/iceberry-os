@@ -5,6 +5,7 @@ import { purchaseOrderCommand, updatePurchaseOrderDetailsAction } from "@/app/pr
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PurchaseOrderJpgButton } from "@/components/procurement/purchase-order-jpg-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { procurementDate, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
@@ -65,6 +66,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
                 <p className="text-sm text-[#65705f]">Teslimat {totalReceived} / {totalOrdered}</p>
                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                   <Button asChild size="sm" variant="outline"><a href={`/procurement/orders/${order.id}/export?format=excel`}>Excel</a></Button>
+                  <PurchaseOrderJpgButton orderId={order.id} />
                 </div>
               </div>
             </CardContent>
@@ -163,6 +165,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
               ) : null}
               <div className="pt-2">
                 <Button asChild variant="outline"><a href={`/procurement/orders/${order.id}/export?format=excel`}>Excel Dışa Aktar</a></Button>
+                <PurchaseOrderJpgButton orderId={order.id} />
               </div>
             </CardContent>
           </Card>
