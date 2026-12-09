@@ -4,6 +4,7 @@ import { completedDeliveryLabel } from "@/lib/purchase-delivery-status";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PurchaseOrderJpgButton } from "@/components/procurement/purchase-order-jpg-button";
 import { Card } from "@/components/ui/card";
 import { procurementDate, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
@@ -98,6 +99,7 @@ export default async function PurchaseOrderArchivePage({ searchParams }: { searc
                         <div className="flex flex-wrap gap-2">
                           <Button asChild size="sm" variant="outline"><Link href={`/procurement/orders/${order.id}`}>İncele</Link></Button>
                           <Button asChild size="sm" variant="outline"><Link href={`/procurement/orders/${order.id}/export?format=excel`}>Dışa Aktar</Link></Button>
+                          <PurchaseOrderJpgButton orderId={order.id} />
                         </div>
                       </td>
                     </tr>
