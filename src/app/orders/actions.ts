@@ -239,14 +239,28 @@ export async function savePreparation(id: string, formData: FormData) {
 
 export async function createProduct(_: ActionResult, formData: FormData): Promise<ActionResult> {
   try {
-    await requirePermission("stock_manage");
+    const user = await requirePermission("stock_manage");
     const parsed = productSchema.safeParse(Object.fromEntries(formData));
     if (!parsed.success) return { ok: false, message: parsed.error.issues.map((issue) => issue.message).join(" ") };
 
-    const data = parsed.data;
-    await prisma.product.create({ data: { ...data, barcode: data.barcode || null } });
+    const { supplierId, ...data } = parsed.data;
+    await prisma.$transaction(async tx => {
+      if (supplierId) {
+        const supplier = await tx.supplier.findFirst({
+          where: { id: supplierId, archivedAt: null, status: "ACTIVE" }, select: { id: true },
+        });
+        if (!supplier) throw new Error("Seçilen tedarikçi bulunamadı veya pasif. Tedarikçi seçimini yenileyin.");
+      }
+      const product = await tx.product.create({ data: { ...data, barcode: data.barcode || null,
+        supplierProducts: supplierId ? { create: { supplierId, currency: data.currency, isPreferred: true } } : undefined,
+      } });
+      await tx.auditLog.create({ data: { userId: user.id, action: "PRODUCT_CREATED", entityType: "Product", entityId: product.id,
+        description: supplierId ? `${product.name} (${product.sku}) oluşturuldu ve tedarikçiyle eşleştirildi.` : `${product.name} (${product.sku}) oluşturuldu.`,
+        newValue: JSON.stringify({ productId: product.id, supplierId: supplierId ?? null }) } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     refresh();
-    return { ok: true, message: "Ürün başarıyla kaydedildi." };
+    for (const path of ["/procurement/suppliers", "/procurement/orders/new", "/procurement/requests", "/warehouse/purchase-requests"]) revalidatePath(path);
+    return { ok: true, message: supplierId ? "Ürün kaydedildi ve tedarikçiyle eşleştirildi." : "Ürün başarıyla kaydedildi." };
   } catch (error) {
     return { ok: false, message: productCreateErrorMessage(error) };
   }
