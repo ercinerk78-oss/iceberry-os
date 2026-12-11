@@ -29,6 +29,10 @@ try {
   const start = migration.indexOf('CREATE SEQUENCE "MachineAssetCodeSequence"');
   if (start < 0) throw new Error('Machine integrity SQL not found.');
   await db.exec(migration.slice(start));
+  const faults = await readFile('prisma/migrations/20261211120000_machine_faults/migration.sql', 'utf8');
+  const integrity = faults.indexOf('-- Service integrity and default categories');
+  if (integrity < 0) throw new Error('Machine service integrity SQL not found.');
+  await db.exec(faults.slice(integrity));
   await socket.start();
   const url = 'postgresql://postgres:postgres@127.0.0.1:54329/postgres?sslmode=disable&connection_limit=1';
   const prisma = new PrismaClient({ datasourceUrl: url });
@@ -47,6 +51,10 @@ try {
     for (const [id, role] of [['warehouse', 'WAREHOUSE_MANAGER'], ['general', 'GENERAL_MANAGER'], ['branch', 'BRANCH_OWNER']]) {
       await prisma.user.create({ data: { id: `sandbox-${id}`, name: `Test ${id}`, email: `${id}@machine.test`, role, passwordHash } });
     }
+    const startedAt = new Date(Date.now() - 86400000);
+    await prisma.machineAsset.create({ data: { id: 'sandbox-machine', assetCode: 'ICB-MAK-001', name: 'Test Dondurma Makinesi', brand: 'Test Marka', model: 'Model 1',
+      currentLocationType: 'WAREHOUSE', currentWarehouseId: 'sandbox-warehouse', currentLocationLabel: 'Test Merkez Depo', createdAt: startedAt,
+      placements: { create: { locationType: 'WAREHOUSE', warehouseId: 'sandbox-warehouse', locationLabel: 'Test Merkez Depo', startedAt } } } });
   } finally { await prisma.$disconnect(); }
   // The socket adapter reuses one PostgreSQL session across disconnected clients.
   await db.exec('DEALLOCATE ALL');

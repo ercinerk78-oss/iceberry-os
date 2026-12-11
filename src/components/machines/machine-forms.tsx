@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Save, Upload } from "lucide-react";
 import { saveMachine, previewMachineImport } from "@/app/warehouse/machines/actions";
 import { machineSchema, commandSchema, locationLabels, technicalLabels, transferReasons } from "@/lib/machines/domain";
+import { turkishServiceTime } from "@/lib/machines/fault-domain";
 
 type Options = { hotels: { id: string; branchName: string }[]; warehouses: { id: string; name: string }[] };
 type Row = Record<string, string>;
@@ -75,14 +76,16 @@ export function MachineCommandForm({ machine, options }: { machine: { id: string
   const [command, setCommand] = useState(machine.openTransfer ? "DELIVER" : "START");
   const [defaultTime] = useState(() => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 19));
   const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false); const router = useRouter();
-  return <form action={async form => {
-    const occurredAt = String(form.get("occurredAt"));
-    const value = { machineId: machine.id, version: machine.version, command, reason: String(form.get("reason")), occurredAt: new Date(`${occurredAt}+03:00`).toISOString(),
+  async function submit(form: FormData) {
+    const occurredAt = turkishServiceTime(String(form.get("occurredAt")));
+    if (!occurredAt) { setMessage("Geçerli işlem tarihi ve saati girin."); return; }
+    const value = { machineId: machine.id, version: machine.version, command, reason: String(form.get("reason")), occurredAt,
       ...(command === "START" ? { location: readLocation(form), transferReason: form.get("transferReason") } : command === "STATUS" ? { technicalStatus: form.get("technicalStatus") } : command === "EDIT" ? Object.fromEntries(["name", "brand", "model", "serialNumber", "notes"].map(key => [key, String(form.get(key) ?? "")])) : {}) };
     const parsed = commandSchema.safeParse(value); if (!parsed.success) { setMessage("Alanları, tarih ve gerekçeyi kontrol edin."); return; }
     if (command === "STATUS" && parsed.data.technicalStatus === "RETIRED" && !window.confirm("Makineyi envanterden çıkarmak istediğinize emin misiniz? Geçmişi korunur.")) return;
     setBusy(true); try { const result = await saveMachine(parsed.data, false); setMessage(result.message); if (result.ok) router.refresh(); } catch { setMessage("İşlem yapılamadı. Oturumunuzu kontrol edin."); } finally { setBusy(false); }
-  }} className="grid gap-3 border-y py-4 text-sm sm:grid-cols-2">
+  }
+  return <form onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); startTransition(() => { void submit(form); }); }} className="grid gap-3 border-y py-4 text-sm sm:grid-cols-2">
     <p className="font-semibold sm:col-span-2">Mevcut konum: {locationLabels[machine.currentLocationType as keyof typeof locationLabels]} · {machine.currentLocationLabel}</p>
     <label className="grid gap-1">İşlem<select value={command} onChange={event => setCommand(event.target.value)} className={field}>{(machine.openTransfer ? [["DELIVER", "Teslim Edildi"], ["CANCEL", "Transferi İptal Et"]] : [["START", "Transfer Et"], ["STATUS", "Durum Güncelle"], ["EDIT", "Bilgileri Düzenle"]]).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     <label className="grid gap-1">İşlem tarihi ve saati (Türkiye)<input type="datetime-local" name="occurredAt" required step="1" defaultValue={defaultTime} className={field} /></label>

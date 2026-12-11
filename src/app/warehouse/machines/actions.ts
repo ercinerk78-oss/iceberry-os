@@ -6,6 +6,26 @@ import { Prisma } from "@prisma/client";
 import { createMachines, changeMachine, machineContext } from "@/lib/machines/service";
 import { MachineError } from "@/lib/machines/domain";
 import { reportError } from "@/lib/error-reporting";
+import { createMachineFault, updateMachineFault, saveMachineFaultCategory } from "@/lib/machines/fault-service";
+import { ZodError } from "zod";
+
+export async function saveMachineServiceRecord(raw: unknown, operation: "create" | "update" | "category") {
+  try {
+    if (operation === "create") await createMachineFault(raw);
+    else if (operation === "update") await updateMachineFault(raw);
+    else if (operation === "category") await saveMachineFaultCategory(raw);
+    else throw new MachineError("Geçersiz işlem.");
+    revalidatePath("/warehouse/machines");
+    return { ok: true, message: "Arıza / bakım işlemi kaydedildi." };
+  } catch (error) {
+    if (error instanceof MachineError) return { ok: false, message: error.message };
+    if (error instanceof ZodError) return { ok: false, message: error.issues[0]?.message ?? "Alanları kontrol edin." };
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, message: "Bu kategori zaten kayıtlı." };
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") return { ok: false, message: "Kayıt eş zamanlı değişti. Sayfayı yenileyip tekrar deneyin." };
+    const reference = reportError("MACHINE_SERVICE_ACTION_FAILED", error);
+    return { ok: false, message: `İşlem kaydedilemedi. Oturumunuzu kontrol edin. Referans: ${reference}` };
+  }
+}
 
 export async function saveMachine(raw: unknown, create: boolean) {
   try {

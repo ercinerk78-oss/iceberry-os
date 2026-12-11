@@ -27,5 +27,20 @@ try {
   await assert.rejects(()=>db.exec(`DELETE FROM "MachineActivityLog" WHERE id='a';`));
   await assert.rejects(()=>db.exec(`UPDATE "MachineActivityLog" SET reason='changed' WHERE id='a';`));
   assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM "MachinePlacement" WHERE "endedAt" IS NULL')).rows[0].n,1);
+  await db.exec(await readFile('prisma/migrations/20261211120000_machine_faults/migration.sql', 'utf8'));
+  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM "MachineFaultCategory"')).rows[0].n, 7);
+  const fault = `INSERT INTO "MachineFault" (id,"machineId","categoryId","categoryName",severity,description,"locationAtFault","reportedAt","lastEventAt","createdById","updatedAt") VALUES ('f','m','machine-cooling','Soğutma problemi','CRITICAL','Test arıza','{"label":"Otel"}','2026-12-11T08:00:00','2026-12-11T08:00:00','user',NOW());`;
+  await db.exec(fault);
+  await db.exec(fault.replace("'f'", "'f2'"));
+  await assert.rejects(() => db.exec(`UPDATE "MachineFault" SET "repairCost"=-1 WHERE id='f';`));
+  await assert.rejects(() => db.exec(`UPDATE "MachineFault" SET status='CLOSED' WHERE id='f';`));
+  await assert.rejects(() => db.exec(`UPDATE "MachineFault" SET "reportedAt"='2026-12-10' WHERE id='f';`));
+  await assert.rejects(() => db.exec(`DELETE FROM "MachineFault" WHERE id='f';`));
+  await assert.rejects(() => db.exec(`UPDATE "MachineFault" SET "lastEventAt"='2026-12-10' WHERE id='f';`));
+  await db.exec(`UPDATE "MachineFault" SET status='CLOSED',outcome='REPAIRED',"workPerformed"='Onarım',"serviceProvider"='Test servis',"repairedAt"='2026-12-11T09:00:00',"closedAt"='2026-12-11T09:00:00',"lastEventAt"='2026-12-11T09:00:00',"closedById"='user',"repairCost"=1234.56 WHERE id='f';`);
+  await assert.rejects(() => db.exec(`UPDATE "MachineFault" SET "repairNotes"='Değiştir' WHERE id='f';`));
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM "MachineFault" WHERE status='OPEN'`)).rows[0].n, 1);
+  assert.equal((await db.query(`SELECT "repairCost"::text AS cost FROM "MachineFault" WHERE id='f'`)).rows[0].cost, '1234.56');
+  console.log('PASS: multiple faults, category seeds, Decimal costs, closure requirements, immutable closed service history and chronology constraints.');
   console.log('PASS: additive migration, duplicate code/open transfer/open placement, hotel placement, immutable identity/history and append-only log. Isolated in-memory PostgreSQL only.');
 } finally { await db.close(); }

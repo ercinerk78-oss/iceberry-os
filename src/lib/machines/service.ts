@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { MachineError, commandSchema, machineAccess, machineSchema, isMachineHotel, transitionAllowed, type LocationInput, type LocationSnapshot } from "./domain";
+import { activeFaultStatuses, assertNoFaultConflict } from "./fault-domain";
 
 export async function machineContext(manage = false) {
   const user = await requirePermission(manage ? "machines.manage" : "machines.view");
@@ -102,6 +103,8 @@ export async function changeMachine(raw: unknown) {
       await place(db, machine.id, fields as ReturnType<typeof currentFields>, at, transfer.id);
     } else if (input.command === "STATUS") {
       if (!input.technicalStatus) throw new MachineError("Teknik durum seçin.");
+      const activeFaults = await db.machineFault.findMany({ where: { machineId: machine.id, status: input.technicalStatus === "RETIRED" ? { not: "CLOSED" } : { in: [...activeFaultStatuses] } }, select: { status: true, stopsOperation: true, severity: true } });
+      assertNoFaultConflict(input.technicalStatus, activeFaults);
       fields = { technicalStatus: input.technicalStatus };
     } else {
       if (!input.name || !input.brand || !input.model) throw new MachineError("Makine adı, marka ve model gerekli.");

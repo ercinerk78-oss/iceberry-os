@@ -1,5 +1,7 @@
 # Konsinye Makineler: Sprint 1 + Sprint 2/3 Çekirdek Teslimi
 
+Arıza ve bakım için sonraki geliştirme ve test raporu: `docs/consignment-machines-service.md`. Bu belge ilk çekirdek teslimin kapsamını kaydeder; kalan işler listesindeki arıza/bakım çekirdeği yeni raporda ele alınmıştır.
+
 ## Durum
 Geliştirme ayrı `codex/consignment-machines` dalında. Production migration, kayıt ekleme veya deployment yapılmadı. Mevcut ana çalışma klasöründeki ilgisiz değişiklikler korunuyor.
 
