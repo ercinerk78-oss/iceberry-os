@@ -1,0 +1,31 @@
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+const modulePath = process.env.MACHINE_TEST_PGLITE_MODULE;
+if (!modulePath) throw new Error('Isolated PGlite module path required; production connections are not supported.');
+const { PGlite } = await import(pathToFileURL(modulePath).href);
+const db = new PGlite();
+try {
+  await db.exec('CREATE TABLE "Branch" (id TEXT PRIMARY KEY); CREATE TABLE "Warehouse" (id TEXT PRIMARY KEY); INSERT INTO "Branch" VALUES (\'hotel\'); INSERT INTO "Warehouse" VALUES (\'warehouse\');');
+  await db.exec(await readFile('prisma/migrations/20261211100000_consignment_machines/migration.sql','utf8'));
+  await db.exec(`INSERT INTO "MachineAsset" (id,"assetCode",name,brand,model,"currentLocationType","currentWarehouseId","currentLocationLabel","updatedAt") VALUES ('m','ICB-MAK-001','Makine','Marka','Model','WAREHOUSE','warehouse','Depo',NOW());`);
+  await db.exec(`UPDATE "MachineAsset" SET "serialNumber"='SER-001' WHERE id='m';`);
+  await assert.rejects(()=>db.exec(`INSERT INTO "MachineAsset" (id,"assetCode",name,brand,model,"serialNumber","currentLocationType","currentWarehouseId","currentLocationLabel","updatedAt") VALUES ('serial-duplicate','ICB-MAK-002','Makine','Marka','Model',' ser-001 ','WAREHOUSE','warehouse','Depo',NOW());`));
+  await assert.rejects(()=>db.exec(`INSERT INTO "MachineAsset" (id,"assetCode",name,brand,model,"currentLocationType","currentWarehouseId","currentLocationLabel","updatedAt") VALUES ('duplicate','ICB-MAK-001','Makine','Marka','Model','WAREHOUSE','warehouse','Depo',NOW());`));
+  await db.exec(`INSERT INTO "MachinePlacement" (id,"machineId","locationType","warehouseId","locationLabel","startedAt") VALUES ('p','m','WAREHOUSE','warehouse','Depo',NOW());`);
+  await assert.rejects(()=>db.exec(`INSERT INTO "MachinePlacement" (id,"machineId","locationType","warehouseId","locationLabel","startedAt") VALUES ('p2','m','WAREHOUSE','warehouse','Depo',NOW());`));
+  const start = `INSERT INTO "MachineTransfer" (id,"machineId","fromLocation","toLocation",reason,"dispatchedAt","createdById") VALUES ('t','m','{}','{}','OTHER',NOW(),'warehouse-user');`;
+  await db.exec(start);
+  await assert.rejects(()=>db.exec(start.replace("'t'","'t2'")));
+  await db.exec(`UPDATE "MachinePlacement" SET "endedAt"=NOW() WHERE id='p'; UPDATE "MachineTransfer" SET status='DELIVERED',"receivedAt"=NOW() WHERE id='t'; UPDATE "MachineAsset" SET "currentLocationType"='HOTEL',"currentWarehouseId"=NULL,"currentBranchId"='hotel',"currentLocationLabel"='Otel' WHERE id='m'; INSERT INTO "MachinePlacement" (id,"machineId","locationType","branchId","locationLabel","startedAt") VALUES ('hotel-p','m','HOTEL','hotel','Otel',NOW());`);
+  await assert.rejects(()=>db.exec(`UPDATE "MachineAsset" SET "assetCode"='ICB-MAK-999' WHERE id='m';`));
+  await assert.rejects(()=>db.exec(`DELETE FROM "MachineAsset" WHERE id='m';`));
+  await assert.rejects(()=>db.exec(`UPDATE "MachineTransfer" SET reason='changed' WHERE id='t';`));
+  await assert.rejects(()=>db.exec(`DELETE FROM "MachinePlacement" WHERE id='p';`));
+  await assert.rejects(()=>db.exec(`UPDATE "MachinePlacement" SET "endedAt"=NOW() WHERE id='p';`));
+  await db.exec(`INSERT INTO "MachineActivityLog" (id,"machineId","actorId",action,reason) VALUES ('a','m','user','CREATED','Kayıt');`);
+  await assert.rejects(()=>db.exec(`DELETE FROM "MachineActivityLog" WHERE id='a';`));
+  await assert.rejects(()=>db.exec(`UPDATE "MachineActivityLog" SET reason='changed' WHERE id='a';`));
+  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM "MachinePlacement" WHERE "endedAt" IS NULL')).rows[0].n,1);
+  console.log('PASS: additive migration, duplicate code/open transfer/open placement, hotel placement, immutable identity/history and append-only log. Isolated in-memory PostgreSQL only.');
+} finally { await db.close(); }

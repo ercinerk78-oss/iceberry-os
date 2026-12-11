@@ -5,6 +5,8 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 import { authSecret } from "@/lib/auth-secret";
 
 type Permission =
+  | "machines.view"
+  | "machines.manage"
   | "dashboard"
   | "leads"
   | "appointments"
@@ -54,6 +56,7 @@ const publicWebhookPrefixes = [
 ];
 
 const allPermissions: Permission[] = [
+  "machines.view", "machines.manage",
   "dashboard",
   "leads",
   "appointments",
@@ -96,10 +99,10 @@ const allPermissions: Permission[] = [
 ];
 
 const rolePermissions: Record<string, readonly Permission[]> = {
-  GENERAL_MANAGER: allPermissions.filter((permission) => !["franchisees", "order_shortages"].includes(permission)),
-  OPERATIONS_MANAGER: allPermissions.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
+  GENERAL_MANAGER: allPermissions.filter((permission) => !["franchisees", "order_shortages", "machines.manage"].includes(permission)),
+  OPERATIONS_MANAGER: allPermissions.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "machines.manage", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
   FRANCHISE_MANAGER: ["dashboard", "branch_portal", "tasks", "documents", "branches", "branch_revenue", "openings", "operations", "locations.view", "locations.link_lead", "academy.view", "academy.assign", "academy.reports"],
-  WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view"],
+  WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view", "machines.view", "machines.manage"],
   MUHASEBE: ["dashboard", "orders", "order_admin", "procurement", "invoice", "integrations", "reports", "finance", "openings", "documents"],
   APPOINTMENT_DEPARTMENT: ["dashboard", "leads", "appointments", "candidates", "tasks", "locations.view", "locations.link_lead", "academy.view"],
   ARCHITECTURE_PROJECT_IMPLEMENTATION: ["dashboard", "openings", "branches", "tasks", "documents", "locations.view", "locations.create", "locations.update", "locations.upload_document", "academy.view"],
@@ -148,6 +151,7 @@ function routePermission(path: string): Permission | null {
   if (path.startsWith("/procurement")) return "procurement";
   if (path.startsWith("/orders/admin")) return "order_admin";
   if (path.startsWith("/orders")) return "orders";
+  if (path.startsWith("/warehouse/machines")) return "machines.view";
   if (path.startsWith("/warehouse")) return "warehouse";
   if (path.startsWith("/reports")) return "reports";
 

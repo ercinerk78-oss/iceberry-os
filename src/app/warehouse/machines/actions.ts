@@ -1,0 +1,53 @@
+"use server";
+import ExcelJS from "exceljs";
+import { Readable } from "node:stream";
+import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
+import { createMachines, changeMachine, machineContext } from "@/lib/machines/service";
+import { MachineError } from "@/lib/machines/domain";
+import { reportError } from "@/lib/error-reporting";
+
+export async function saveMachine(raw: unknown, create: boolean) {
+  try {
+    if (create) await createMachines(raw); else await changeMachine(raw);
+    revalidatePath("/warehouse/machines");
+    return { ok: true, message: "Makine işlemi kaydedildi. Ürün stokları ve faturalar değiştirilmedi." };
+  } catch (error) {
+    if (error instanceof MachineError) return { ok: false, message: error.message };
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, message: "Makine kodu, seri numarası veya açık transfer zaten kayıtlı. Bilgileri kontrol edin." };
+    const reference = reportError("MACHINE_ACTION_FAILED", error);
+    return { ok: false, message: `İşlem yapılamadı. Bilgileri ve oturumunuzu kontrol edin, sayfayı yenileyin. Referans: ${reference}` };
+  }
+}
+
+export async function previewMachineImport(form: FormData): Promise<{ rows?: Record<string, string>[]; message: string }> {
+  await machineContext(true);
+  try {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size > 2 * 1024 * 1024 || !/\.(csv|xlsx)$/i.test(file.name)) return { message: "En fazla 2 MB CSV veya XLSX seçin." };
+    const book = new ExcelJS.Workbook();
+    if (/\.xlsx$/i.test(file.name)) await book.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as Parameters<typeof book.xlsx.load>[0]);
+    else await book.csv.read(Readable.from([Buffer.from(await file.arrayBuffer())]));
+    const sheet = book.worksheets[0];
+    if (!sheet || sheet.rowCount > 101) return { message: "Bir dosyada en fazla 100 makine olabilir." };
+    const headers: Record<string, string> = { "Makine Kodu": "assetCode", "Makine Adı": "name", "Marka": "brand", "Model": "model", "Seri Numarası": "serialNumber", "Konum Türü": "locationType", "Konum ID": "locationId", "Konum Adı": "locationLabel", "Adres": "locationAddress", "Teknik Durum": "technicalStatus", "Açıklama": "notes" };
+    const columns = new Map<number, string>();
+    sheet.getRow(1).eachCell((cell, col) => { const key = headers[String(cell.value ?? "").trim()]; if (key) columns.set(col, key); });
+    if (!["name", "brand", "model"].every(key => [...columns.values()].includes(key))) return { message: "Makine Adı, Marka ve Model sütunları gerekli." };
+    const rows: Record<string, string>[] = [];
+    sheet.eachRow((row, number) => {
+      if (number === 1) return;
+      const item: Record<string, string> = {};
+      for (const [col, key] of columns) {
+        const value = row.getCell(col).value;
+        if (value !== null && typeof value !== "number" && typeof value !== "string") throw new MachineError("Formül veya nesne içeren hücreler alınamaz.");
+        item[key] = String(value ?? "").trim();
+      }
+      rows.push(item);
+    });
+    return { rows, message: "Önizlemedeki alanları düzeltin ve konumları seçin. Onaydan önce kayıt oluşturulmaz." };
+  } catch (error) {
+    reportError("MACHINE_IMPORT_PREVIEW_FAILED", error);
+    return { message: "Dosya okunamadı. Sütunları ve dosya biçimini kontrol edin." };
+  }
+}

@@ -41,6 +41,8 @@ export function roleLabel(role: string, locale?: Locale) {
 }
 
 export type Permission =
+  | "machines.view"
+  | "machines.manage"
   | "dashboard"
   | "leads"
   | "appointments"
@@ -90,6 +92,7 @@ export type PermissionDefinition = {
 };
 
 const all: Permission[] = [
+  "machines.view", "machines.manage",
   "dashboard",
   "leads",
   "appointments",
@@ -132,6 +135,8 @@ const all: Permission[] = [
 ];
 
 export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
+  { key: "machines.view", label: "Konsinye Makineler: Görüntüleme", description: "Makine envanterini ve hareket geçmişini görüntüler.", group: "Depo ve Lojistik" },
+  { key: "machines.manage", label: "Konsinye Makineler: Yönetim", description: "Makine kaydı, teknik durum ve transfer işlemlerini yönetir.", group: "Depo ve Lojistik" },
   { key: "dashboard", label: "Kontrol Paneli", description: "Genel performans ekranını görüntüler.", group: "Genel" },
   { key: "leads", label: "Lead Havuzu", description: "Lead kayıtlarını ve lead detaylarını görüntüler.", group: "Franchise" },
   { key: "appointments", label: "Randevu Oluşturma", description: "Randevu adayları ve randevu takip akışlarını yönetir.", group: "Franchise" },
@@ -177,10 +182,10 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
 export const ALL_PERMISSIONS = all;
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
-  GENERAL_MANAGER: all.filter((permission) => !["franchisees", "order_shortages"].includes(permission)),
-  OPERATIONS_MANAGER: all.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
+  GENERAL_MANAGER: all.filter((permission) => !["franchisees", "order_shortages", "machines.manage"].includes(permission)),
+  OPERATIONS_MANAGER: all.filter((permission) => !["settings", "users", "franchisees", "order_shortages", "machines.manage", "locations.delete", "locations.archive", "locations.view_financials"].includes(permission)),
   FRANCHISE_MANAGER: ["dashboard", "branch_portal", "tasks", "documents", "branches", "branch_revenue", "openings", "operations", "locations.view", "locations.link_lead", "academy.view", "academy.assign", "academy.reports"],
-  WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view"],
+  WAREHOUSE_MANAGER: ["warehouse", "stock_manage", "shipment_manage", "procurement", "openings", "tasks", "academy.view", "machines.view", "machines.manage"],
   MUHASEBE: ["dashboard", "orders", "order_admin", "procurement", "invoice", "integrations", "reports", "finance", "openings", "documents"],
   APPOINTMENT_DEPARTMENT: ["dashboard", "leads", "appointments", "candidates", "tasks", "locations.view", "locations.link_lead", "academy.view"],
   ARCHITECTURE_PROJECT_IMPLEMENTATION: ["dashboard", "openings", "branches", "tasks", "documents", "locations.view", "locations.create", "locations.update", "locations.upload_document", "academy.view"],
@@ -227,6 +232,7 @@ function effectivePermissionsForRole(role: string, permissions?: readonly Permis
 }
 
 export function routePermission(path: string): Permission | null {
+  if (path.startsWith("/warehouse/machines")) return "machines.view";
   if (path === "/" || path.startsWith("/dashboard")) return "dashboard";
   if (path.startsWith("/api/documents")) return "documents";
   if (path.startsWith("/settings/branch-concepts")) return "settings";

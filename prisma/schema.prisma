@@ -120,7 +120,112 @@ model Franchisee {
   @@index([city])
 }
 
+enum MachineTechnicalStatus {
+  WORKING
+  FAULTY
+  IN_REPAIR
+  OUT_OF_SERVICE
+  RETIRED
+}
+
+enum MachineLocationType {
+  HOTEL
+  WAREHOUSE
+  SERVICE
+  OTHER
+  IN_TRANSIT
+}
+
+enum MachineTransferStatus {
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+model MachineAsset {
+  id String @id @default(cuid())
+  assetCode String @unique
+  name String
+  brand String
+  model String
+  serialNumber String? @unique
+  technicalStatus MachineTechnicalStatus @default(WORKING)
+  currentLocationType MachineLocationType
+  currentBranchId String?
+  currentWarehouseId String?
+  currentLocationLabel String
+  currentLocationAddress String?
+  purchaseDate DateTime?
+  warrantyUntil DateTime?
+  commissionedAt DateTime?
+  specifications String?
+  notes String?
+  version Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  currentBranch Branch? @relation(fields: [currentBranchId], references: [id], onDelete: Restrict)
+  currentWarehouse Warehouse? @relation(fields: [currentWarehouseId], references: [id], onDelete: Restrict)
+  transfers MachineTransfer[]
+  placements MachinePlacement[]
+  activities MachineActivityLog[]
+  @@index([currentLocationType, technicalStatus])
+  @@index([currentBranchId])
+}
+
+model MachineTransfer {
+  id String @id @default(cuid())
+  machineId String
+  fromLocation Json
+  toLocation Json
+  reason String
+  notes String?
+  status MachineTransferStatus @default(IN_TRANSIT)
+  dispatchedAt DateTime
+  receivedAt DateTime?
+  cancelledAt DateTime?
+  cancellationReason String?
+  createdById String
+  confirmedById String?
+  createdAt DateTime @default(now())
+  machine MachineAsset @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  placements MachinePlacement[]
+  @@index([machineId, createdAt])
+}
+
+model MachinePlacement {
+  id String @id @default(cuid())
+  machineId String
+  locationType MachineLocationType
+  branchId String?
+  warehouseId String?
+  locationLabel String
+  locationAddress String?
+  startedAt DateTime
+  endedAt DateTime?
+  transferId String?
+  machine MachineAsset @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  transfer MachineTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  @@index([machineId, startedAt])
+}
+
+model MachineActivityLog {
+  id String @id @default(cuid())
+  machineId String
+  actorId String
+  action String
+  oldValue Json?
+  newValue Json?
+  reason String
+  createdAt DateTime @default(now())
+  machine MachineAsset @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  @@index([machineId, createdAt])
+}
+
 model Branch {
+  machines MachineAsset[]
+  machinePlacements MachinePlacement[]
   id                            String                          @id @default(cuid())
   franchiseeId                  String?
   candidateId                   String?                         @unique
@@ -2653,6 +2758,8 @@ model ProductBarcode {
 }
 
 model Warehouse {
+  machines MachineAsset[]
+  machinePlacements MachinePlacement[]
   id                String                  @id @default(cuid())
   name              String                  @unique
   code              String?                 @unique
