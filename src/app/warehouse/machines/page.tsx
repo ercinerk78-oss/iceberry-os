@@ -12,9 +12,10 @@ import { attachmentInScope } from "@/lib/machines/file-domain";
 import { refreshMachineAlertsForUser } from "@/lib/machines/alert-service";
 import { defaultMachineAlerts } from "@/lib/machines/alert-domain";
 import { reportError } from "@/lib/error-reporting";
+import { MachineCostReport } from "@/components/machines/machine-cost-report";
 
 export const dynamic = "force-dynamic";
-type Params = { id?: string; q?: string; hotel?: string; city?: string; technicalStatus?: string; locationType?: string };
+type Params = { id?: string; q?: string; hotel?: string; city?: string; technicalStatus?: string; locationType?: string; costYear?: string };
 const when = (value: Date | null) => value ? value.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "-";
 
 export default async function MachinesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -40,6 +41,13 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     attachments: { select: { id: true, originalName: true, mimeType: true, size: true, faultId: true, fault: { select: { branchIdAtFault: true } } }, orderBy: { createdAt: "desc" } },
   } }) : null;
   if (params.id && !detail) notFound();
+  const costMachines = await prisma.machineAsset.findMany({
+    where: { AND: [context.where, { id: { in: detail ? [detail.id] : rows.map(row => row.id) } }] },
+    select: { id: true, assetCode: true, name: true, faults: {
+      where: context.branchIds ? { branchIdAtFault: { in: context.branchIds } } : {},
+      select: { id: true, kind: true, status: true, repairCost: true, currency: true, repairedAt: true, closedAt: true },
+    } }, orderBy: { assetCode: "asc" },
+  });
   const actorIds = [...new Set([...(detail?.activities.map(a => a.actorId) ?? []), ...(detail?.faults.flatMap(f => [f.createdById, ...(f.closedById ? [f.closedById] : [])]) ?? [])])];
   const actors = actorIds.length ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }) : [];
   const actorNames = new Map(actors.map(actor => [actor.id, actor.name]));
@@ -71,6 +79,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         <tbody>{rows.map(machine => <tr key={machine.id}><td className="border-b p-2"><Link className="font-semibold underline" href={`?id=${machine.id}`}>{machine.assetCode}</Link><p>{machine.name}</p></td><td className="border-b p-2">{machine.brand} / {machine.model}</td><td className="border-b p-2">{locationLabels[machine.currentLocationType]}<p>{machine.currentLocationLabel}</p></td><td className="border-b p-2">{machine.currentLocationType === "HOTEL" ? machine.currentLocationLabel : "-"}</td><td className="border-b p-2">{technicalLabels[machine.technicalStatus]}</td><td className="border-b p-2">{when(machine.activities[0]?.createdAt ?? machine.createdAt)}</td><td className="border-b p-2">{machine.faults.length}</td><td className="border-b p-2">{when(machine.faults[0]?.reportedAt ?? null)}</td><td className="border-b p-2"><Link className="underline" href={`?id=${machine.id}#machine-detail`}>{context.access.manage ? "Detay / Transfer / Durum" : "Detay Gör"}</Link><Link className="mt-2 block underline" href={`?id=${machine.id}#machine-service`}>{context.access.manage ? "Arıza / Bakım" : "Arıza Geçmişi"}</Link></td></tr>)}</tbody></table></div>
       <div className="grid gap-2 md:hidden">{rows.map(machine => <article className="rounded-md border bg-white p-3" key={machine.id}><Link className="font-semibold underline" href={`?id=${machine.id}#machine-detail`}>{machine.assetCode} · {machine.name}</Link><p>{machine.brand} / {machine.model}</p><p>{technicalLabels[machine.technicalStatus]} · {locationLabels[machine.currentLocationType]}</p><p>{machine.currentLocationLabel}</p><p>Arıza: {machine.faults.length} · Son: {when(machine.faults[0]?.reportedAt ?? null)}</p><Link className="mt-2 block underline" href={`?id=${machine.id}#machine-service`}>Arıza / Bakım Geçmişi</Link></article>)}</div>
       {!rows.length && <p className="py-8 text-center">Filtrelere uygun makine kaydı bulunamadı.</p>}
+      <MachineCostReport machines={costMachines} selectedYear={params.costYear} query={{ ...Object.fromEntries(reportParams), ...(detail ? { id: detail.id } : {}) }} />
       {context.access.manage && <details><summary className="cursor-pointer py-3 font-semibold">Yeni Makine / Toplu İçe Aktar</summary><MachineCreateForm options={options} /></details>}
       {context.access.manage && ["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(context.user.role) && <details><summary className="cursor-pointer py-3 font-semibold">Arıza / Bakım Kategorileri</summary>{categories.map(category => <MachineCategoryForm key={`${category.id}-${category.version}`} category={category} />)}<h3 className="pt-3 font-semibold">Yeni Kategori</h3><MachineCategoryForm /></details>}
       {detail && <section id="machine-detail" className="space-y-4 border-t py-5">
