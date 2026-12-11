@@ -66,7 +66,7 @@ test("server guard and administrative changes all enforce permanent session revo
   const revoke = readFileSync(new URL("../app/settings/users/session-actions.ts", import.meta.url), "utf8");
   const login = readFileSync(new URL("../app/login/actions.ts", import.meta.url), "utf8");
   assert.match(auth, /if \(!sessionVersionMatches\(payload.sessionVersion, user.sessionVersion\)\) return null/);
-  assert.equal((actions.match(/sessionVersion: \{ increment: 1 \}/g) ?? []).length, 5);
+  assert.equal((actions.match(/sessionVersion: \{ increment: 1 \}/g) ?? []).length, 6);
   assert.ok(revoke.indexOf('requirePermission("users")') < revoke.indexOf("prisma.$transaction"));
   assert.ok(login.indexOf("const budget = await reserveLoginAttempt") < login.indexOf("prisma.user.findUnique"));
   assert.match(login, /LOGIN_RATE_LIMIT_UNAVAILABLE/);

@@ -57,7 +57,7 @@ try {
       await prisma.branch.create({ data: { id, branchName, city: 'Antalya', concept: 'HOTEL', conceptType: 'HOTEL', locationType: 'HOTEL', status: 'ACTIVE' } });
     }
     await prisma.branch.create({ data: { id: 'sandbox-cafe', branchName: 'Test Kafe', city: 'Antalya', concept: 'CAFE', locationType: 'STREET', status: 'ACTIVE' } });
-    for (const [id, role] of [['warehouse', 'WAREHOUSE_MANAGER'], ['general', 'GENERAL_MANAGER'], ['branch', 'BRANCH_OWNER']]) {
+    for (const [id, role] of [['warehouse', 'WAREHOUSE_MANAGER'], ['general', 'GENERAL_MANAGER'], ['assistant', 'GENERAL_MANAGER'], ['branch', 'BRANCH_OWNER']]) {
       await prisma.user.create({ data: { id: `sandbox-${id}`, name: `Test ${id}`, email: `${id}@machine.test`, role, passwordHash } });
     }
     const startedAt = new Date(Date.now() - 86400000);

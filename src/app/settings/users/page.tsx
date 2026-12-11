@@ -1,4 +1,4 @@
-import { archiveUser, toggleUser, updateRolePermissions, updateUser } from "@/app/settings/users/actions";
+import { archiveUser, toggleUser, updateRolePermissions, updateUser, updateMachineManagementAccess } from "@/app/settings/users/actions";
 import { UserPasswordResetForm } from "@/components/settings/user-password-reset-form";
 import { UserSessionRevokeForm } from "@/components/settings/user-session-revoke-form";
 import { UserCreateForm } from "@/components/settings/user-create-form";
@@ -199,6 +199,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   <Button variant="outline">Kaydet</Button>
                 </form>
 
+                {user.role === "GENERAL_MANAGER" && user.isActive && !user.archivedAt && <form action={updateMachineManagementAccess.bind(null, user.id)} className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3">
+                  <input type="hidden" name="expected" value={String(user.machineManagementAccess)} />
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="machineManagementAccess" defaultChecked={user.machineManagementAccess} />Bu hesap için konsinye makine yönetimi</label>
+                  <Button variant="outline" size="sm">Makine Yetkisini Kaydet</Button>
+                </form>}
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#65705f]">
                   <b>{user.roleRecord?.ad ?? user.role}</b>
                   {user.branchUsers.length ? <span>- Şubeler: {user.branchUsers.map((item) => item.branch.branchName).join(", ")}</span> : null}

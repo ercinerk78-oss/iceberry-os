@@ -114,6 +114,7 @@ export async function updateUser(id: string, formData: FormData) {
         roleId: role.id,
         orderAccess: formData.get("orderAccess") === "on" && !branchScopedRoles.has(data.role),
         orderShortageAccess: formData.get("orderShortageAccess") === "on" && !branchScopedRoles.has(data.role),
+        machineManagementAccess: data.role === "GENERAL_MANAGER" && before.machineManagementAccess,
         sessionVersion: { increment: 1 },
         ...(passwordHash ? { passwordHash } : {}),
       },
@@ -132,6 +133,21 @@ export async function updateUser(id: string, formData: FormData) {
   );
   refreshUsers();
   revalidatePath("/operations");
+}
+
+export async function updateMachineManagementAccess(id: string, formData: FormData) {
+  const actor = await requirePermission("users");
+  const enabled = formData.get("machineManagementAccess") === "on";
+  const expected = z.enum(["true", "false"]).parse(formData.get("expected")) === "true";
+  await prisma.$transaction(async tx => {
+    const changed = await tx.user.updateMany({ where: { id, role: "GENERAL_MANAGER", isActive: true, archivedAt: null, machineManagementAccess: expected },
+      data: { machineManagementAccess: enabled, sessionVersion: { increment: 1 } } });
+    if (changed.count !== 1) throw new Error("Genel Müdür hesabı değişti veya aktif değil. Sayfayı yenileyin.");
+    await tx.auditLog.create({ data: { userId: actor.id, action: "MACHINE_ACCESS_CHANGED", entityType: "User", entityId: id,
+      description: `Hesaba özel konsinye makine yönetimi ${enabled ? "açıldı" : "kapatıldı"}.`, oldValue: JSON.stringify({ machineManagementAccess: expected }), newValue: JSON.stringify({ machineManagementAccess: enabled }) } });
+  });
+  refreshUsers();
+  revalidatePath("/warehouse/machines");
 }
 
 function userErrorMessage(error: unknown, fallback: string) {

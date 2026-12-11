@@ -17,6 +17,7 @@ function actionId(name, filename) {
 }
 const loginId = actionId('login', 'src/app/login/actions.ts');
 const uploadId = actionId('machineFileAction', 'src/app/warehouse/machines/actions.ts');
+const grantId = actionId('updateMachineManagementAccess', 'src/app/settings/users/actions.ts');
 async function login(email) {
   const form = new FormData(); form.set('email', email); form.set('password', password);
   const response = await fetch(`${origin}/login`, { method: 'POST', redirect: 'manual', headers: { Origin: origin, 'Next-Action': loginId }, body: await encodeReply([{ error: '' }, form]) });
@@ -60,6 +61,22 @@ try {
   const denied = await upload(scopedCookie, [new File([png], 'denied.png', { type: 'image/png' })]);
   assert.equal(denied.ok, false);
   assert.equal(await prisma.machineAttachment.count({ where: { machineId: 'sandbox-machine' } }), 2);
+  const general = await login('general@machine.test');
+  const assistant = await login('assistant@machine.test');
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: 'sandbox-general' } })).machineManagementAccess, false);
+  const grant = new FormData(); grant.set('machineManagementAccess', 'on'); grant.set('expected', 'false');
+  const granted = await fetch(`${origin}/settings/users`, { method: 'POST', redirect: 'manual', headers: { Origin: origin, Cookie: general, 'Next-Action': grantId }, body: await encodeReply(['sandbox-general', grant]) });
+  await granted.text(); assert.ok(granted.status < 400);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: 'sandbox-general' } })).machineManagementAccess, true);
+  assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: 'sandbox-assistant' } })).machineManagementAccess, false);
+  assert.ok(await prisma.auditLog.findFirst({ where: { entityId: 'sandbox-general', action: 'MACHINE_ACCESS_CHANGED' } }));
+  const renewed = await login('general@machine.test');
+  const generalUpload = await upload(renewed, [new File([png], 'general-manager-test.png', { type: 'image/png' })]);
+  assert.equal(generalUpload.ok, true, generalUpload.message);
+  const generalFiles = await prisma.machineAttachment.findMany({ where: { machineId: 'sandbox-machine', uploadedById: 'sandbox-general' } });
+  ownFiles.push(...generalFiles.map(file => file.filePath)); assert.equal(generalFiles.length, 1);
+  assert.equal((await upload(assistant, [new File([png], 'assistant-denied.png', { type: 'image/png' })])).ok, false);
+  console.log('PASS: account-specific General Manager grant, audit, renewed login and authorized upload; second General Manager stays read-only.');
   console.log('PASS: real fixture login, multipart PDF+PNG action, metadata persistence, byte-identical protected download, anonymous denial, forged content rejection, cross-machine fault rejection and unauthorized mutation denial. Loopback sandbox only.');
 } finally {
   const storage = new LocalStorageService();

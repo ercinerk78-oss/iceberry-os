@@ -29,6 +29,7 @@ export const currentUser = cache(async () => {
       isActive: true,
       orderAccess: true,
       orderShortageAccess: true,
+      machineManagementAccess: true,
       roleRecord: { select: { permissions: true } },
     },
   });

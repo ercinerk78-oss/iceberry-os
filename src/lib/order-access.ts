@@ -5,6 +5,7 @@ export function userOrderPermissions(user: {
   rolePermissions?: unknown;
   orderAccess?: boolean;
   orderShortageAccess?: boolean;
+  machineManagementAccess?: boolean;
 }): Permission[] {
   const branchUser = ["BRANCH_OWNER", "BRANCH_MANAGER"].includes(user.role);
   const limited = Boolean(user.orderShortageAccess && !branchUser);
@@ -12,6 +13,7 @@ export function userOrderPermissions(user: {
     ...normalizePermissions(user.rolePermissions, user.role),
     ...(user.orderAccess && !branchUser ? ["orders"] : []),
     ...(limited ? ["order_shortages"] : []),
+    ...(user.role === "GENERAL_MANAGER" && user.machineManagementAccess ? ["machines.view", "machines.manage"] : []),
   ], user.role).filter(permission => !limited || !["order_admin", "invoice"].includes(permission));
 }
 
