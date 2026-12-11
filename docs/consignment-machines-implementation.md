@@ -71,7 +71,20 @@ Geliştirme ayrı `codex/consignment-machines` dalında. Production migration, k
 - Lint: 0 hata; `draft-list-controls.tsx` dosyasındaki 1 önceden mevcut uyarı kaldı.
 - Production build başarılı; production migration adımı yerel ortamda atlandı.
 - İzole PGlite/PostgreSQL testi: eklemeli migration, kod/seri tekilliği, tek açık transfer/yerleşim, otel FK konumu, değişmez kimlik/tarihçe ve eklemeli günlük başarılı. Canlı bağlantı kullanılmadı.
-- Gerçek kullanıcıyla tam transfer akışı, tarayıcıda masaüstü/mobil ve gerçek PostgreSQL ağ bağlantısında eşzamanlı istek testi henüz yapılmadı. Build ve birim/kısıt testleri bu kontrollerin yerine geçmez.
+- Yerel, boş PGlite TCP veritabanında gerçek giriş formuyla depo test kullanıcısı: makine oluşturma, depodan otele transfer, teslim, teknik durumu arızalıya alma, ikinci transfer ve iptal başarılı. Sayaçlar ve konum/işlem geçmişi güncellendi; teknik durum transferde korundu.
+- Aynı yerel ortamda genel müdür salt okunur ekranı gördü; şube kullanıcısı doğrudan URL ile erişimde `/unauthorized` sayfasına yönlendirildi.
+- Mobil ekran görüntüsü incelendi; konsinye makine formu ve konum geçmişi dar ekranda görüntülendi. Fiziksel Android/iPhone cihaz testi yapılmadı.
+- PGlite socket tek bağlantılı test adaptörüdür. İlk girişte seed istemcisinden kalan prepared statement çakışması test başlatıcısında DEALLOCATE ALL ile giderildi. Bazı arka plan/prefetch isteklerinde bağlantı sınırı hataları görüldü. Bu ortam tam PostgreSQL yük/eşzamanlılık veya dışa aktarma uçtan uca testi yerine geçmez.
+- Gerçek PostgreSQL ağ bağlantısında eşzamanlı istek, kapsamlı içe/dışa aktarma ve otel atamalı merkez sorumlusu tarayıcı testleri henüz yapılmadı.
+
+### Yerel Test Ortamını Tekrarlama
+`scripts/start-machine-sandbox.mjs` yalnız `127.0.0.1:54329` üzerinde boş, bellek içi veritabanı oluşturur; uygulamayı `127.0.0.1:3002` üzerinde başlatır. Canlı bağlantı adresi parametresi kabul etmez. Kapanınca örnek veriler kaybolur. Uygulama bağımlılıklarına test veritabanı paketi eklenmez.
+
+1. Ayrı bir geçici klasöre `@electric-sql/pglite@0.6.3` ve `@electric-sql/pglite-socket@0.3.3` kurulur.
+2. `MACHINE_SANDBOX_RUNTIME`, o klasörün `node_modules` yoluna ayarlanır.
+3. `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script --output tmp/machine-sandbox/schema.sql` ile yalnız yerel şema çıktısı hazırlanır.
+4. Yerel production build sonrasında `node --import tsx scripts/start-machine-sandbox.mjs` çalıştırılır.
+5. `warehouse@machine.test`, `general@machine.test`, `branch@machine.test` hesapları ve o çalıştırmaya özel rastgele parola terminalde gösterilir. Bunlar yalnız örnek hesaplardır; canlıya taşınmaz.
 
 ## Otel Ayrımı Kontrolü
 Makine seçiminde mevcut HOTEL/HOTEL_KIOSK konsepti ve doğrulanmış otel adları yeniden kullanıldı. Sağlık puanı, şube ciroları ve royalty ekranlarında mevcut dışlama yardımcıları bulundu; bunların verileri değiştirilmedi. Tüm eski denetim/performans ekranlarının üretim verileriyle kapsam kontrolü tamamlanmış sayılmıyor.
