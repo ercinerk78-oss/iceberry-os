@@ -1,5 +1,7 @@
 # Konsinye Makineler: Ariza ve Bakim
 
+Sonraki fotoğraf/belge ve bildirim geliştirmesi: `docs/consignment-machines-files-alerts.md`. Buradaki kalan işler ilk arıza/bakım tesliminin tarihsel durumudur; güncel test açıkları yeni rapordadır.
+
 ## Kapsam
 Makine envanteri ve transfer yapisi korunarak ariza/bakim kayitlari eklendi. Gelistirme `codex/consignment-machines` dalindadir. Canli migration, main birlestirme, push veya deployment yapilmadi.
 

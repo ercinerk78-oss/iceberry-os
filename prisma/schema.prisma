@@ -177,6 +177,33 @@ model MachineFaultCategory {
   faults MachineFault[]
 }
 
+model MachineAttachment {
+  id String @id @default(cuid())
+  machineId String
+  faultId String?
+  originalName String
+  filePath String
+  mimeType String
+  size Int
+  sha256 String
+  uploadedById String
+  createdAt DateTime @default(now())
+  machine MachineAsset @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  fault MachineFault? @relation(fields: [faultId], references: [id], onDelete: Restrict)
+  @@index([machineId, createdAt])
+  @@index([faultId])
+}
+
+model MachineAlertConfig {
+  id String @id @default("default")
+  faultDays Int @default(3)
+  transferHours Int @default(24)
+  serviceDays Int @default(7)
+  warrantyDays Int @default(30)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt
+}
+
 model MachineFault {
   id String @id @default(cuid())
   machineId String
@@ -208,6 +235,7 @@ model MachineFault {
   updatedAt DateTime @updatedAt
   machine MachineAsset @relation(fields: [machineId], references: [id], onDelete: Restrict)
   category MachineFaultCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  attachments MachineAttachment[]
   @@index([machineId, reportedAt])
   @@index([status, reportedAt])
   @@index([branchIdAtFault])
@@ -240,6 +268,7 @@ model MachineAsset {
   placements MachinePlacement[]
   activities MachineActivityLog[]
   faults MachineFault[]
+  attachments MachineAttachment[]
   @@index([currentLocationType, technicalStatus])
   @@index([currentBranchId])
 }
@@ -4068,6 +4097,7 @@ model FinancialActivityLog {
 }
 
 model Notification {
+  dedupeKey String? @unique
   id         String    @id @default(cuid())
   userId     String?
   role       String?

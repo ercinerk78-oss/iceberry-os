@@ -3,11 +3,39 @@ import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { createMachines, changeMachine, machineContext } from "@/lib/machines/service";
 import { MachineError } from "@/lib/machines/domain";
 import { reportError } from "@/lib/error-reporting";
 import { createMachineFault, updateMachineFault, saveMachineFaultCategory } from "@/lib/machines/fault-service";
 import { ZodError } from "zod";
+import { uploadMachineAttachments } from "@/lib/machines/file-service";
+import { refreshMachineAlertsForUser, sweepMachineAlerts, updateMachineAlertConfig } from "@/lib/machines/alert-service";
+
+async function refreshAlertsAfterMutation() {
+  try { await sweepMachineAlerts(); return ""; }
+  catch (error) { const reference = reportError("MACHINE_ALERT_REFRESH_FAILED", error); return ` Bildirimler yenilenemedi; görev tekrar deneyecek. Referans: ${reference}`; }
+}
+
+export async function machineFileAction(form: FormData) {
+  try { await uploadMachineAttachments(form); revalidatePath("/warehouse/machines"); return { ok: true, message: "Fotoğraf / belgeler güvenli şekilde kaydedildi." }; }
+  catch (error) { if (error instanceof MachineError) return { ok: false, message: error.message }; const ref = reportError("MACHINE_ATTACHMENT_UPLOAD_FAILED", error); return { ok: false, message: `Dosyalar kaydedilemedi. Referans: ${ref}` }; }
+}
+export async function machineAlertAction(raw: unknown) {
+  try { await updateMachineAlertConfig(raw); const warning = await refreshAlertsAfterMutation(); revalidatePath("/warehouse/machines"); return { ok: true, message: `Bildirim eşikleri kaydedildi.${warning}` }; }
+  catch (error) { if (error instanceof MachineError || error instanceof ZodError) return { ok: false, message: error.message }; const ref = reportError("MACHINE_ALERT_CONFIG_FAILED", error); return { ok: false, message: `Ayarlar kaydedilemedi. Referans: ${ref}` }; }
+}
+export async function readMachineAlert(id: string) {
+  const { user } = await machineContext();
+  if (id.length > 100) return;
+  await prisma.notification.updateMany({ where: { id, userId: user.id, type: "MACHINE_ALERT", status: "UNREAD" }, data: { status: "READ", readAt: new Date() } });
+  revalidatePath("/warehouse/machines");
+}
+export async function refreshMyMachineAlerts() {
+  const { user } = await machineContext();
+  await refreshMachineAlertsForUser(user);
+  revalidatePath("/warehouse/machines");
+}
 
 export async function saveMachineServiceRecord(raw: unknown, operation: "create" | "update" | "category") {
   try {
@@ -15,8 +43,9 @@ export async function saveMachineServiceRecord(raw: unknown, operation: "create"
     else if (operation === "update") await updateMachineFault(raw);
     else if (operation === "category") await saveMachineFaultCategory(raw);
     else throw new MachineError("Geçersiz işlem.");
+    const warning = await refreshAlertsAfterMutation();
     revalidatePath("/warehouse/machines");
-    return { ok: true, message: "Arıza / bakım işlemi kaydedildi." };
+    return { ok: true, message: `Arıza / bakım işlemi kaydedildi.${warning}` };
   } catch (error) {
     if (error instanceof MachineError) return { ok: false, message: error.message };
     if (error instanceof ZodError) return { ok: false, message: error.issues[0]?.message ?? "Alanları kontrol edin." };
@@ -30,8 +59,9 @@ export async function saveMachineServiceRecord(raw: unknown, operation: "create"
 export async function saveMachine(raw: unknown, create: boolean) {
   try {
     if (create) await createMachines(raw); else await changeMachine(raw);
+    const warning = await refreshAlertsAfterMutation();
     revalidatePath("/warehouse/machines");
-    return { ok: true, message: "Makine işlemi kaydedildi. Ürün stokları ve faturalar değiştirilmedi." };
+    return { ok: true, message: `Makine işlemi kaydedildi. Ürün stokları ve faturalar değiştirilmedi.${warning}` };
   } catch (error) {
     if (error instanceof MachineError) return { ok: false, message: error.message };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, message: "Makine kodu, seri numarası veya açık transfer zaten kayıtlı. Bilgileri kontrol edin." };

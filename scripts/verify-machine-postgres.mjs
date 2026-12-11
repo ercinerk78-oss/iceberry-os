@@ -42,5 +42,19 @@ try {
   assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM "MachineFault" WHERE status='OPEN'`)).rows[0].n, 1);
   assert.equal((await db.query(`SELECT "repairCost"::text AS cost FROM "MachineFault" WHERE id='f'`)).rows[0].cost, '1234.56');
   console.log('PASS: multiple faults, category seeds, Decimal costs, closure requirements, immutable closed service history and chronology constraints.');
+  await db.exec('CREATE TABLE "Notification" (id TEXT PRIMARY KEY);');
+  await db.exec(await readFile('prisma/migrations/20261211140000_machine_files_alerts/migration.sql', 'utf8'));
+  await db.exec(`INSERT INTO "Notification" (id,"dedupeKey") VALUES ('n','same-event');`);
+  await assert.rejects(() => db.exec(`INSERT INTO "Notification" (id,"dedupeKey") VALUES ('n2','same-event');`));
+  await db.exec(`INSERT INTO "MachineAttachment" (id,"machineId","faultId","originalName","filePath","mimeType",size,sha256,"uploadedById") VALUES ('file','m','f','Test.pdf','private/test.pdf','application/pdf',10,repeat('a',64),'user');`);
+  await assert.rejects(() => db.exec(`INSERT INTO "MachineAttachment" (id,"machineId","originalName","filePath","mimeType",size,sha256,"uploadedById") VALUES ('bad-size','m','Test.pdf','private/test.pdf','application/pdf',0,repeat('a',64),'user');`));
+  await assert.rejects(() => db.exec(`INSERT INTO "MachineAttachment" (id,"machineId","originalName","filePath","mimeType",size,sha256,"uploadedById") VALUES ('bad-hash','m','Test.pdf','private/test.pdf','application/pdf',10,'bad','user');`));
+  await db.exec(`INSERT INTO "MachineAsset" (id,"assetCode",name,brand,model,"currentLocationType","currentWarehouseId","currentLocationLabel","updatedAt") VALUES ('other-machine','ICB-MAK-002','Makine','Marka','Model','WAREHOUSE','warehouse','Depo',NOW());`);
+  await assert.rejects(() => db.exec(`INSERT INTO "MachineAttachment" (id,"machineId","faultId","originalName","filePath","mimeType",size,sha256,"uploadedById") VALUES ('wrong-machine','other-machine','f','Test.pdf','private/test.pdf','application/pdf',10,repeat('a',64),'user');`));
+  await assert.rejects(() => db.exec(`DELETE FROM "MachineAttachment" WHERE id='file';`));
+  await assert.rejects(() => db.exec(`UPDATE "MachineAttachment" SET "filePath"='other' WHERE id='file';`));
+  await assert.rejects(() => db.exec(`INSERT INTO "MachineAlertConfig" (id,"faultDays","updatedAt") VALUES ('default',0,NOW());`));
+  await db.exec(`INSERT INTO "MachineAlertConfig" (id,"updatedAt") VALUES ('default',NOW());`);
+  console.log('PASS: attachment append-only history, size/hash constraints, bounded alert config and database-level notification deduplication.');
   console.log('PASS: additive migration, duplicate code/open transfer/open placement, hotel placement, immutable identity/history and append-only log. Isolated in-memory PostgreSQL only.');
 } finally { await db.close(); }

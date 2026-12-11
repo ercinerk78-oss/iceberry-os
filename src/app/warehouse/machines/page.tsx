@@ -7,6 +7,11 @@ import { locationLabels, technicalLabels, transferLabels, transferReasons } from
 import { MachineCreateForm, MachineCommandForm } from "@/components/machines/machine-forms";
 import { MachineServiceForm, MachineCategoryForm } from "@/components/machines/machine-service-forms";
 import { faultStatusLabels, outcomeLabels, serviceKindLabels, severityLabels, serviceStatistics } from "@/lib/machines/fault-domain";
+import { MachineFiles, MachineAlertSettings, MachineAlertControls } from "@/components/machines/machine-files-alerts";
+import { attachmentInScope } from "@/lib/machines/file-domain";
+import { refreshMachineAlertsForUser } from "@/lib/machines/alert-service";
+import { defaultMachineAlerts } from "@/lib/machines/alert-domain";
+import { reportError } from "@/lib/error-reporting";
 
 export const dynamic = "force-dynamic";
 type Params = { id?: string; q?: string; hotel?: string; city?: string; technicalStatus?: string; locationType?: string };
@@ -14,10 +19,13 @@ const when = (value: Date | null) => value ? value.toLocaleString("tr-TR", { tim
 
 export default async function MachinesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const context = await machineContext();
+  let alertWarning = "";
+  try { await refreshMachineAlertsForUser(context.user); } catch (error) { const ref = reportError("MACHINE_ALERT_PAGE_REFRESH_FAILED", error); alertWarning = `Bildirimler güncellenemedi. Referans: ${ref}`; }
   const params = await searchParams;
   const allOptions = await machineLocations();
   const allowedBranchIds = context.branchIds;
   const categories = await prisma.machineFaultCategory.findMany({ orderBy: { name: "asc" } });
+  const alertConfig = await prisma.machineAlertConfig.findUnique({ where: { id: "default" } }) ?? defaultMachineAlerts;
   const options = { hotels: allOptions.hotels.filter(h => !allowedBranchIds || allowedBranchIds.includes(h.id)), warehouses: context.access.scoped ? [] : allOptions.warehouses };
   const base = await prisma.machineAsset.findMany({ where: context.where,
     include: { currentBranch: { select: { city: true } }, activities: { orderBy: { createdAt: "desc" }, take: 1 }, faults: { where: { kind: "FAULT", ...(context.branchIds ? { branchIdAtFault: { in: context.branchIds } } : {}) }, select: { reportedAt: true }, orderBy: { reportedAt: "desc" } } }, orderBy: { assetCode: "asc" } });
@@ -29,12 +37,15 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     transfers: { where: context.access.scoped ? { id: { in: [] } } : {}, orderBy: { createdAt: "desc" } },
     activities: { where: context.access.scoped ? { id: { in: [] } } : {}, orderBy: { createdAt: "desc" } },
     faults: { where: context.branchIds ? { branchIdAtFault: { in: context.branchIds } } : {}, orderBy: { reportedAt: "desc" } },
+    attachments: { select: { id: true, originalName: true, mimeType: true, size: true, faultId: true, fault: { select: { branchIdAtFault: true } } }, orderBy: { createdAt: "desc" } },
   } }) : null;
   if (params.id && !detail) notFound();
   const actorIds = [...new Set([...(detail?.activities.map(a => a.actorId) ?? []), ...(detail?.faults.flatMap(f => [f.createdById, ...(f.closedById ? [f.closedById] : [])]) ?? [])])];
   const actors = actorIds.length ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }) : [];
   const actorNames = new Map(actors.map(actor => [actor.id, actor.name]));
   const stats = detail ? serviceStatistics(detail.faults) : null;
+  const visibleFiles = (detail?.attachments ?? []).filter(file => attachmentInScope(file, context.branchIds));
+  const notifications = await prisma.notification.findMany({ where: { userId: context.user.id, type: "MACHINE_ALERT", status: { in: ["UNREAD", "READ"] }, entityId: { in: base.map(m => m.id) } }, orderBy: { createdAt: "desc" }, take: 100 });
   const metricBase = base.filter(machine => (!params.hotel || machine.currentBranchId === params.hotel) && (!params.city || machine.currentBranch?.city === params.city));
   const count = (field: "currentLocationType" | "technicalStatus", value: string) => metricBase.filter(machine => machine[field] === value).length;
   const cards = [["Toplam Makine", metricBase.length, ""], ["Otellerde Bulunan", count("currentLocationType", "HOTEL"), "locationType=HOTEL"], ["Merkez Depodaki", count("currentLocationType", "WAREHOUSE"), "locationType=WAREHOUSE"],
@@ -43,6 +54,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   for (const key of ["q", "hotel", "city", "technicalStatus", "locationType"] as const) if (params[key]) reportParams.set(key, params[key]!);
   return <AppShell activeHref="/warehouse/machines" title="Konsinye Makineler" eyebrow="Iceberry demirbaş envanteri">
     <div className="space-y-5">
+      <details><summary className="cursor-pointer py-2 font-semibold">Makine Bildirimleri ({notifications.filter(n => n.status === "UNREAD").length} okunmamış)</summary><MachineAlertControls />{alertWarning && <p role="status" className="text-sm text-red-700">{alertWarning}</p>}{!notifications.length && <p className="py-3 text-sm">Aktif makine bildirimi yok.</p>}{notifications.map(n => <div key={n.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm"><div><Link className="font-semibold underline" href={`?id=${encodeURIComponent(n.entityId!)}#machine-detail`}>{n.title}</Link><p>{n.message}</p></div>{n.status === "UNREAD" ? <MachineAlertControls id={n.id} /> : <span className="text-muted-foreground">Okundu</span>}</div>)}</details>
+      {context.access.manage && ["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(context.user.role) && <details><summary className="cursor-pointer py-2 font-semibold">Makine Bildirim Eşikleri</summary><MachineAlertSettings key={alertConfig.version} config={alertConfig} /></details>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">{cards.map(([label, value, query]) => <Link href={`/warehouse/machines?${query}${params.hotel ? `&hotel=${encodeURIComponent(params.hotel)}` : ""}${params.city ? `&city=${encodeURIComponent(params.city)}` : ""}`} key={label} className="rounded-md border bg-white p-3"><span className="text-xs text-muted-foreground">{label}</span><strong className="mt-2 block text-xl">{value}</strong></Link>)}</div>
       <form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <label className="grid gap-1 text-sm">Kod, ad, marka / model<input name="q" defaultValue={params.q} className="h-10 min-w-0 rounded-md border px-2" /></label>
@@ -65,6 +78,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         <p>{technicalLabels[detail.technicalStatus]} · {locationLabels[detail.currentLocationType]} · {detail.currentLocationLabel}</p>
         <p>Kayıt: {when(detail.createdAt)} · Satın alma: {when(detail.purchaseDate)} · Garanti bitişi: {when(detail.warrantyUntil)}</p>
         <p>{detail.specifications}</p><p>{detail.notes}</p>
+        {!context.access.scoped && <MachineFiles machineId={detail.id} manage={context.access.manage && detail.technicalStatus !== "RETIRED"} files={visibleFiles.filter(file => !file.faultId).map(({ id, originalName, mimeType, size }) => ({ id, originalName, mimeType, size }))} />}
         {context.access.manage && detail.technicalStatus !== "RETIRED" && <MachineCommandForm key={`${detail.id}-${detail.version}`} options={options} machine={{ ...detail, openTransfer: detail.transfers.some(t => t.status === "IN_TRANSIT") }} />}
         <section id="machine-service" className="space-y-3 border-t py-4">
           <h3 className="font-semibold">Arıza ve Bakım Kayıtları</h3>
@@ -84,6 +98,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
             {f.repairNotes && <p className="whitespace-pre-wrap break-words">Servis açıklaması: {f.repairNotes}</p>}
             {f.repairCost !== null && <p>Maliyet: {Number(f.repairCost).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {f.currency}</p>}
             {f.closedById && <p>Kapatan: {actorNames.get(f.closedById) ?? "Kullanıcı"}</p>}
+            <MachineFiles machineId={detail.id} faultId={f.id} manage={context.access.manage && detail.technicalStatus !== "RETIRED"} files={visibleFiles.filter(file => file.faultId === f.id).map(({ id, originalName, mimeType, size }) => ({ id, originalName, mimeType, size }))} />
             {context.access.manage && f.status !== "CLOSED" && detail.technicalStatus !== "RETIRED" && <details><summary className="cursor-pointer py-2 font-semibold">Aşamayı Güncelle / Sonuçlandır</summary><MachineServiceForm key={`${f.id}-${f.version}-${detail.version}`} machineId={detail.id} machineVersion={detail.version} categories={categories} record={{ ...f, repairCost: f.repairCost?.toString() ?? null }} /></details>}
           </article>)}
         </section>
