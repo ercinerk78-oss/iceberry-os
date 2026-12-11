@@ -1,5 +1,7 @@
 # Konsinye Makineler: Dosyalar ve Bildirimler
 
+Yayin hazirligi ve sonraki gercek HTTP yukleme kabul testi: `docs/consignment-machines-release.md`. Asagidaki tarayici yukleme acigi ilk test turunun kaydidir; gercek Server Action/multipart yukleme, oturum ve indirme testi sonraki raporda dogrulandi.
+
 ## Durum
 Gelistirme `codex/consignment-machines` dalindadir. Canli veritabani, depolama, main veya production deployment degistirilmedi. Kullanici ayri test PostgreSQL olmadigini belirterek izole testlerle devam edilmesini onayladi.
 
