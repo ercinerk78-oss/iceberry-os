@@ -21,7 +21,7 @@ const sourceKeys: Record<string, string> = {
   targetRevenue: "Hedef ciro", grossRevenue: "Gerçekleşen toplam ciro", currency: "Para birimi",
   dueCount: "Süresi dolan denetimler", approvedCount: "Onaylı denetimler", timelyCount: "Süresinde tamamlananlar", quality: "Ortalama kalite puanı", timelyRate: "Süresinde tamamlama oranı (%)",
   amountDue: "Vadesi gelen royalty", paid: "Tahsil edilen", onTime: "Vadesinde tahsil edilen", outstanding: "Kalan royalty", maxOverdueDays: "En uzun açık gecikme (gün)",
-  netRevenue: "İki aylık KDV dahil ciro", netPurchases: "İadeler düşülmüş KDV dahil merkez alımı", expectedRatio: "Hedef merkez alım oranı (%)", activeDays: "Faaliyet günü", actualRatio: "Gerçekleşen alım oranı (%)", expectedAmount: "Beklenen alım", coverage: "Karşılama oranı (%)", shortfall: "Eksik alım tutarı", testScore: "Deneme kriter puanı", potentialRisk: "Potansiyel risk",
+  netRevenue: "Dönem cirosu (KDV dahil)", netPurchases: "İadeler düşülmüş KDV dahil merkez alımı", expectedRatio: "Hedef merkez alım oranı (%)", activeDays: "Faaliyet günü", actualRatio: "Gerçekleşen alım oranı (%)", expectedAmount: "Beklenen alım", coverage: "Karşılama oranı (%)", shortfall: "Eksik alım tutarı", testScore: "Deneme kriter puanı", potentialRisk: "Potansiyel risk",
 };
 
 export default async function HealthPreviewPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -34,7 +34,7 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   const params = await searchParams;
   const current = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit" }).format(new Date());
   const [currentYear, currentMonth] = current.split("-").map(Number);
-  const month = params.month ?? (currentYear < 2027 ? "2027-01" : `${currentYear}-${String(currentMonth % 2 ? currentMonth : currentMonth - 1).padStart(2, "0")}`);
+  const month = params.month ?? (currentYear < 2027 ? "2026-11" : `${currentYear}-${String(currentMonth % 2 ? currentMonth : currentMonth - 1).padStart(2, "0")}`);
   const branches = (await prisma.branch.findMany({ where: evaluationBranchWhere({ archivedAt: null, ...(scope ? { id: { in: scope } } : {}) }), select: { id: true, branchName: true }, orderBy: { branchName: "asc" } })).filter(branch => !isEvaluationExcludedHotel(branch));
   const branchId = params.branchId ?? branches[0]?.id;
   const ratio = null;
@@ -52,14 +52,14 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><p className="text-sm text-amber-900">Test modu: mevcut puanlar, sıralamalar ve görevler değişmez. Tedarik cezası kapalı.</p><Button asChild variant="outline"><Link href="/operations">Operasyona Dön</Link></Button></div>
       <form className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 text-sm">Şube<select name="branchId" defaultValue={branchId} className="mt-1 block h-10 w-full max-w-md rounded-lg border bg-white px-3">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.branchName}</option>)}</select></label>
-        <label className="text-sm">İki aylık değerlendirme dönemi<select name="month" defaultValue={month} className="mt-1 block h-10 rounded-lg border px-3">{Array.from({ length: Math.max(1, currentYear - 2027 + 2) }, (_, index) => 2027 + index).flatMap(year => ["Ocak–Şubat", "Mart–Nisan", "Mayıs–Haziran", "Temmuz–Ağustos", "Eylül–Ekim", "Kasım–Aralık"].map((label, index) => <option key={`${year}-${index}`} value={`${year}-${String(index * 2 + 1).padStart(2, "0")}`}>{label} {year}</option>))}</select></label>
+        <label className="text-sm">Değerlendirme dönemi<select name="month" defaultValue={month} className="mt-1 block h-10 rounded-lg border px-3"><option value="2026-11">Kasım 2026 · Aylık deneme</option>{Array.from({ length: Math.max(1, currentYear - 2027 + 2) }, (_, index) => 2027 + index).flatMap(year => ["Ocak–Şubat", "Mart–Nisan", "Mayıs–Haziran", "Temmuz–Ağustos", "Eylül–Ekim", "Kasım–Aralık"].map((label, index) => <option key={`${year}-${index}`} value={`${year}-${String(index * 2 + 1).padStart(2, "0")}`}>{label} {year}</option>))}</select></label>
         <p className="pb-2 text-sm font-semibold">Tedarik hedefi: KDV dahil cironun %27’si</p>
         <Button disabled={!branches.length}>Önizle</Button>
       </form>
       {!branches.length ? <p>Görüntüleyebileceğiniz atanmış şube bulunmuyor.</p> : null}
       {error ? <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {preview ? <>
-        {preview.period.trial ? <p role="status" className="border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950">Dönem öncesi deneme · Girişler ayrı deneme kaydı olarak saklanır. 2027’deki resmî dönem verilerine aktarılmaz.</p> : null}
+        {preview.period.trial ? <p role="status" className="border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950">{preview.period.historicalTrial ? "Kasım 2026 aylık denemesi · Mevcut ciro ve hedefler otomatik alınır; taslak cirolar da denemeye dahildir." : "Dönem öncesi deneme"} · Girişler ayrı deneme kaydı olarak saklanır. 2027’deki resmî dönem verilerine aktarılmaz.</p> : null}
         {preview.draft ? <p className="text-sm">{preview.draft.status === "TEST_DRAFT" ? "Deneme kaydı" : "Taslak"} · Son kayıt: {preview.draft.updatedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</p> : null}
         <HealthSupplyCalculator />
         {preview.summary.risk ? <p role="status" className={preview.criticalFoodSafetyVerified ? "border-l-4 border-red-600 bg-red-50 p-3 font-semibold text-red-900" : "text-sm font-semibold"}>Risk durumu: {preview.summary.risk}{preview.criticalFoodSafetyVerified ? " · Onaylı açık gıda güvenliği ihlali" : ""}</p> : null}

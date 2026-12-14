@@ -12,7 +12,7 @@ const groups = [
   ["google", "Google Yorumları", [["stars", "Yıldız (1–5)"], ["reviews", "Yorum sayısı"], ["target", "Hedef yorum sayısı"]]],
   ["complaints", "Müşteri Şikâyetleri", [["light", "Hafif şikâyet"], ["medium", "Orta şikâyet"], ["critical", "Kritik şikâyet"], ["overdue", "Süresi geçen şikâyet"]]],
   ["social", "Sosyal Medya", [["planned", "Planlanan paylaşım"], ["actual", "Yapılan paylaşım"], ["quality", "Kalite puanı"], ["engagement", "Etkileşim oranı (%)"], ["reference", "Referans etkileşim (%)"], ["brand", "Marka uyum puanı"]]],
-  ["instagram", "Instagram Takipçileri", [["previous", "Dönem öncesi takipçi"], ["current", "İki aylık dönem sonu takipçi"]]],
+  ["instagram", "Instagram Takipçileri", [["previous", "Dönem öncesi takipçi"], ["current", "Dönem sonu takipçi"]]],
 ] as const;
 const inputClass = "mt-1 block h-10 w-full rounded-md border bg-white px-3 text-sm";
 
@@ -28,7 +28,7 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
   }
   if (platforms.length) inputs.delivery = platforms.map(({ name, stars, reviews }) => ({ name, stars, reviews }));
   return <section className="border-t pt-5">
-    <h2 className="text-lg font-semibold">İki Aylık Manuel Veriler</h2>
+    <h2 className="text-lg font-semibold">Dönem Manuel Verileri</h2>
     <form action={action} className="mt-4 space-y-5">
       <input type="hidden" name="branchId" value={branchId} /><input type="hidden" name="month" value={month} />
       <input type="hidden" name="version" value={state.version} /><input type="hidden" name="inputs" value={JSON.stringify(inputs)} />

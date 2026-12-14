@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { healthPeriod, bimonthlyRevenueHealth, supplyHealth, HEALTH_SUPPLY_TARGET } from "./health-v4";
+test("November monthly trial is opt-in and cannot become a formal period", () => {
+  const now = new Date("2026-12-14T09:00:00Z");
+  assert.throws(() => healthPeriod("2026-11", now));
+  assert.throws(() => healthPeriod("2026-09", now, true));
+  const period = healthPeriod("2026-11", now, true);
+  assert.equal(period.trial, true);
+  assert.equal(period.historicalTrial, true);
+  assert.equal(period.start.toISOString(), "2026-10-31T21:00:00.000Z");
+  assert.equal(period.end.toISOString(), "2026-11-30T21:00:00.000Z");
+  assert.equal(period.complete, true);
+  assert.equal(healthPeriod("2027-01", new Date("2027-03-01"), true).historicalTrial, false);
+});
 test("fixed two month periods start in 2027 and respect Turkey boundaries", () => {
   const now = new Date("2028-03-01T00:00:00+03:00");
   const period = healthPeriod("2028-01", now);

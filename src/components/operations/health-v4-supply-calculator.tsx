@@ -10,7 +10,7 @@ export function HealthSupplyCalculator() {
   return <section className="space-y-3 border-t pt-5">
     <h2 className="text-lg font-semibold">Tedarik Hesabı · Deneme</h2>
     <form action={action} className="flex flex-wrap items-end gap-3">
-      <label className="min-w-0 text-sm">İki aylık ciro (KDV dahil)<input required type="number" step="0.01" min="0.01" max="1000000000000" name="grossRevenue" className="mt-1 block h-10 w-full rounded-md border px-3" /></label>
+      <label className="min-w-0 text-sm">Dönem cirosu (KDV dahil)<input required type="number" step="0.01" min="0.01" max="1000000000000" name="grossRevenue" className="mt-1 block h-10 w-full rounded-md border px-3" /></label>
       <label className="min-w-0 text-sm">Merkez alımı (KDV dahil, iadeler düşülmüş)<input required type="number" step="0.01" min="0" max="1000000000000" name="grossPurchases" className="mt-1 block h-10 w-full rounded-md border px-3" /></label>
       <Button disabled={pending}><Calculator className="size-4" />{pending ? "Hesaplanıyor…" : "Hesapla"}</Button>
     </form>

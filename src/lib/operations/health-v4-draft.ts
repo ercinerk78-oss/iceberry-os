@@ -17,7 +17,7 @@ export async function loadMonthlyHealthDraft(tx: Prisma.TransactionClient, branc
   const manual = calculateManualHealth(inputs);
   const audits = await tx.branchAudit.findMany({ where: { branchId, reportDocumentId: { not: null } }, include: { reportDocument: true }, orderBy: [{ auditDate: "desc" }, { approvedAt: "desc" }, { id: "asc" }] });
   const approved = audits.find(row => row.status === "APPROVED" && row.approvedAt && row.approvedAt <= preview.period.asOf && row.auditDate < preview.period.activityEnd);
-  const physical = physicalAuditHealth(approved ?? null, branchId, preview.period.trial ? preview.period.asOf : preview.period.activityEnd, preview.period.asOf);
+  const physical = physicalAuditHealth(approved ?? null, branchId, preview.period.trial && !preview.period.historicalTrial ? preview.period.asOf : preview.period.activityEnd, preview.period.asOf);
   const results = preview.results.map(row => row.code === "PHYSICAL_AUDIT" ? physical.result : manual.find(item => item.code === row.code) ?? row);
   const documents = await tx.document.findMany({ where: { branchId, archivedAt: null, healthAudit: null, fileSize: { gt: 0 } }, select: { id: true, originalFileName: true }, orderBy: { uploadedAt: "desc" } });
   return { ...preview, results, summary: summarizeHealth(results, defaultHealthWeights, physical.criticalFoodSafetyVerified), criticalFoodSafetyVerified: physical.criticalFoodSafetyVerified, draft, inputs, documents, audits: audits.map(row => ({ id: row.id, date: row.auditDate.toISOString(), score: row.score, status: row.status, version: row.updatedAt.toISOString(), reportId: row.reportDocumentId, reportName: row.reportDocument?.originalFileName ?? "" })) };

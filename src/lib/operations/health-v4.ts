@@ -3,13 +3,18 @@ import { Prisma } from "@prisma/client";
 export const HEALTH_V4_VERSION = "4.2.0-manual-finance";
 export const HEALTH_SUPPLY_TARGET = 27;
 export function healthPeriod(value: string, now = new Date(), allowTrial = false) {
+  if (value === "2026-11" && allowTrial) {
+    const start = new Date("2026-11-01T00:00:00+03:00");
+    const end = new Date("2026-12-01T00:00:00+03:00");
+    return { year: 2026, month: 11, start, end, asOf: new Date(now), activityEnd: new Date(Math.max(start.getTime(), Math.min(now.getTime(), end.getTime()))), complete: now >= end, trial: true, historicalTrial: true };
+  }
   if (!/^20\d{2}-(01|03|05|07|09|11)$/.test(value)) throw new Error("İki aylık dönem için Ocak, Mart, Mayıs, Temmuz, Eylül veya Kasım seçin.");
   const [year, month] = value.split("-").map(Number);
   if (year < 2027) throw new Error("İki aylık değerlendirme Ocak 2027 itibarıyla başlar.");
   const start = new Date(Date.UTC(year, month - 1, 1, -3));
   const end = new Date(Date.UTC(year, month + 1, 1, -3));
   if (start > now && !allowTrial) throw new Error("Değerlendirme dönemi henüz başlamadı.");
-  return { year, month, start, end, asOf: new Date(now), activityEnd: new Date(Math.max(start.getTime(), Math.min(now.getTime(), end.getTime()))), complete: now >= end, trial: start > now };
+  return { year, month, start, end, asOf: new Date(now), activityEnd: new Date(Math.max(start.getTime(), Math.min(now.getTime(), end.getTime()))), complete: now >= end, trial: start > now, historicalTrial: false };
 }
 
 export function bimonthlyRevenueHealth(rows: { id: string; month: number; grossRevenue: number; targetRevenue: number | null; currency: string }[], firstMonth: number) {
