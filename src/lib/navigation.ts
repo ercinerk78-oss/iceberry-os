@@ -84,6 +84,7 @@ export const navigationGroups: NavigationGroup[] = [
       item("branchPortal", "navigation.branchPortal", "/branch-portal", "CheckSquare"),
       item("branchRevenues", "navigation.branchRevenues", "/branch-revenues", "LineChart"),
       item("royaltyCalculation", "navigation.royaltyCalculation", "/branch-revenues/royalty", "Landmark"),
+      item("marketingPlan", "navigation.marketingPlan", "/marketing-plan", "CalendarRange"),
       item("operations", "navigation.operations", "/operations", "ShieldCheck"),
       item("branchMap", "navigation.branchMap", "/branch-map", "MapPinned"),
     ],

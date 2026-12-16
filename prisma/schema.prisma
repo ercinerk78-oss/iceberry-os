@@ -2,6 +2,27 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model MarketingPlanEntry {
+  id              String   @id @default(cuid())
+  year            Int
+  month           Int
+  kind            String
+  date            DateTime? @db.Date
+  title           String
+  category        String   @default("")
+  featuredProduct String   @default("")
+  campaignIdea    String   @default("")
+  notes           String   @default("")
+  priority        String   @default("MEDIUM")
+  season          String   @default("")
+  sourceKey       String?  @unique
+  version         Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([year, month, kind])
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")

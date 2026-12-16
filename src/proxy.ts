@@ -133,6 +133,7 @@ function routePermission(path: string): Permission | null {
   if (path.startsWith("/integrations")) return "integrations";
   if (path.startsWith("/finance")) return "finance";
   if (path.startsWith("/operations")) return "operations";
+  if (path.startsWith("/marketing-plan")) return "operations";
   if (path.startsWith("/locations")) return "locations.view";
   if (path.startsWith("/settings")) return "settings";
   if (path.startsWith("/leads")) return "leads";
