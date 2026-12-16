@@ -9,7 +9,15 @@ import { marketingMonths, marketingPriorities, type MarketingEntryInput, type Ma
 
 const control = "h-10 w-full min-w-0 rounded-md border bg-white px-3 text-sm";
 const priorityColor: Record<string, string> = { CRITICAL: "bg-rose-50 text-rose-800", HIGH: "bg-amber-50 text-amber-900", MEDIUM: "bg-sky-50 text-sky-800", LOW: "bg-emerald-50 text-emerald-800" };
-const day = (date: string) => new Intl.DateTimeFormat("tr-TR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const day = (date: string, short = false) => new Intl.DateTimeFormat("tr-TR", { weekday: short ? "short" : "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const agendaColumns = ["w-28 lg:w-[8%]", "w-24 lg:w-[8%]", "w-56 lg:w-[14%]", "w-40 lg:w-[9%]", "w-40 lg:w-[11%]", "w-56 lg:w-[17%]", "w-64 lg:w-[18%]", "w-28 lg:w-[9%]", "w-16 lg:w-[6%]"];
+const monthlyColumns = ["w-28 lg:w-[10%]", "w-36 lg:w-[14%]", "lg:w-[24%]", "lg:w-[24%]", "lg:w-[22%]", "w-16 lg:w-[6%]"];
+const compactTable = "w-full table-fixed text-left text-sm lg:min-w-0 lg:text-xs lg:[&_th]:p-1.5 lg:[&_td]:p-1.5 lg:[&_th]:break-words lg:[&_td]:[overflow-wrap:anywhere]";
+
+function AgendaText({ children }: { children: string }) {
+  if (!children) return null;
+  return <><span className="lg:hidden">{children}</span><details className="group hidden lg:block"><summary title={children} className="line-clamp-2 cursor-pointer list-none whitespace-pre-wrap rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 group-open:line-clamp-none">{children}</summary></details></>;
+}
 
 export function AnnualPlanner({ entries, year, editable }: { entries: MarketingEntryView[]; year: number; editable: boolean }) {
   const [editing, setEditing] = useState<MarketingEntryInput | null>(null);
@@ -18,7 +26,7 @@ export function AnnualPlanner({ entries, year, editable }: { entries: MarketingE
   const router = useRouter();
   const visible = entries.filter(entry => (!month || entry.month === Number(month)) && (!search || [entry.title, entry.category, entry.featuredProduct, entry.campaignIdea, entry.notes, entry.season].join(" ").toLocaleLowerCase("tr-TR").includes(search.toLocaleLowerCase("tr-TR"))));
   const create = (kind: "EVENT" | "MONTHLY") => setEditing({ year, month: Number(month) || 1, kind, date: kind === "EVENT" ? `${year}-${(month || "1").padStart(2, "0")}-01` : "", title: "", category: "", featuredProduct: "", campaignIdea: "", notes: "", priority: "MEDIUM", season: "" });
-  const editButton = (entry: MarketingEntryView) => editable ? <button type="button" title="Düzenle" aria-label={`${entry.title} düzenle`} onClick={() => setEditing(entry)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border hover:bg-gray-100"><Pencil className="size-4" /></button> : null;
+  const editButton = (entry: MarketingEntryView) => editable ? <button type="button" title="Düzenle" aria-label={`${entry.title} düzenle`} onClick={() => setEditing(entry)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border hover:bg-gray-100 lg:size-6"><Pencil className="size-4 lg:size-3.5" /></button> : null;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm font-semibold">Yıl<select className={`${control} w-28`} value={year} onChange={e => router.push(`/marketing-plan?year=${e.target.value}`)}>{[...new Set([2027, year - 1, year, year + 1])].filter(y => y >= 2020 && y <= 2100).sort().map(y => <option key={y}>{y}</option>)}</select></label>
@@ -28,12 +36,12 @@ export function AnnualPlanner({ entries, year, editable }: { entries: MarketingE
     </div>
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">{year} Yıllık Ajanda <span className="text-sm font-normal text-muted-foreground">({visible.filter(e => e.kind === "EVENT").length} etkinlik)</span></h2>
-      <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[1100px] table-fixed text-left text-sm">
-        <thead className="bg-[#203864] text-white"><tr>{["Tarih", "Gün", "Gün / Etkinlik", "Kategori", "Öne Çıkan Ürün", "Kampanya / İletişim Fikri", "Uygulama Notu", "Öncelik", ...(editable ? ["İşlem"] : [])].map((h, i) => <th key={h} className={`p-3 align-top ${i === 0 ? "w-28" : i === 1 ? "w-24" : i === 8 ? "w-16" : i === 7 ? "w-28" : i === 6 ? "w-64" : i === 2 || i === 5 ? "w-56" : "w-40"}`}>{h}</th>)}</tr></thead>
+      <div className="overflow-x-auto rounded-md border"><table className={`min-w-[1100px] ${compactTable}`}>
+        <thead className="bg-[#203864] text-white"><tr>{["Tarih", "Gün", "Gün / Etkinlik", "Kategori", "Öne Çıkan Ürün", "Kampanya / İletişim Fikri", "Uygulama Notu", "Öncelik", ...(editable ? ["İşlem"] : [])].map((h, i) => <th key={h} className={`p-3 align-top ${agendaColumns[i]}`}>{h}</th>)}</tr></thead>
         {marketingMonths.map((label, index) => { const events = visible.filter(e => e.kind === "EVENT" && e.month === index + 1); if (month && Number(month) !== index + 1) return null; return <tbody key={label}>
           <tr className="bg-[#edf2f7]"><th colSpan={editable ? 9 : 8} className="border-t px-3 py-2 font-semibold">{label}</th></tr>
           {events.map(entry => <tr key={entry.id} className="border-t align-top odd:bg-white even:bg-gray-50/50">
-            <td className="p-3 tabular-nums">{entry.date.split("-").reverse().join(".")}</td><td className="p-3">{day(entry.date)}</td><td className="break-words p-3 font-semibold">{entry.title}</td><td className="break-words p-3">{entry.category}</td><td className="break-words p-3">{entry.featuredProduct}</td><td className="whitespace-pre-wrap break-words p-3">{entry.campaignIdea}</td><td className="whitespace-pre-wrap break-words p-3">{entry.notes}</td><td className="p-3"><span className={`inline-block rounded px-2 py-1 text-xs font-semibold ${priorityColor[entry.priority]}`}>{marketingPriorities[entry.priority]}</span></td>{editable && <td className="p-3">{editButton(entry)}</td>}
+            <td className="p-3 tabular-nums"><span className="lg:hidden">{entry.date.split("-").reverse().join(".")}</span><time dateTime={entry.date} className="hidden lg:block">{entry.date.slice(5).split("-").reverse().join(".")}<span className="block text-muted-foreground">{entry.year}</span></time></td><td className="p-3"><span className="lg:hidden">{day(entry.date)}</span><span className="hidden lg:inline" title={day(entry.date)}>{day(entry.date, true)}</span></td><td className="break-words p-3 font-semibold"><AgendaText>{entry.title}</AgendaText></td><td className="break-words p-3"><AgendaText>{entry.category}</AgendaText></td><td className="break-words p-3"><AgendaText>{entry.featuredProduct}</AgendaText></td><td className="whitespace-pre-wrap break-words p-3"><AgendaText>{entry.campaignIdea}</AgendaText></td><td className="whitespace-pre-wrap break-words p-3"><AgendaText>{entry.notes}</AgendaText></td><td className="p-3"><span className={`inline-block rounded px-2 py-1 text-xs font-semibold lg:px-1 lg:py-0.5 ${priorityColor[entry.priority]}`}>{marketingPriorities[entry.priority]}</span></td>{editable && <td className="p-3">{editButton(entry)}</td>}
           </tr>)}
           {!events.length && <tr><td colSpan={editable ? 9 : 8} className="p-3 text-muted-foreground">{search ? "Aramaya uygun etkinlik yok." : "Etkinlik bulunmuyor."}</td></tr>}
         </tbody>; })}
@@ -41,8 +49,8 @@ export function AnnualPlanner({ entries, year, editable }: { entries: MarketingE
     </section>
     <section className="space-y-3 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Aylık Kampanya Planı</h2>{editable && <button type="button" onClick={() => create("MONTHLY")} className="inline-flex h-10 items-center gap-2 rounded-md border px-3 text-sm font-semibold"><Plus className="size-4" />Yeni Kampanya Kalemi</button>}</div>
-      <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[850px] table-fixed text-left text-sm"><thead className="bg-[#203864] text-white"><tr>{["Ay", "Sezon", "Ana Ürün Odağı", "Ana Kampanya Önerisi", "Operasyon / Pazarlama Aksiyonu", ...(editable ? ["İşlem"] : [])].map((h, i) => <th key={h} className={`p-3 ${i === 0 ? "w-28" : i === 1 ? "w-36" : i === 5 ? "w-16" : ""}`}>{h}</th>)}</tr></thead><tbody>
-        {visible.filter(e => e.kind === "MONTHLY").map(entry => <tr key={entry.id} className="border-t align-top even:bg-gray-50"><td className="p-3 font-semibold">{marketingMonths[entry.month - 1]}{entry.title !== marketingMonths[entry.month - 1] && <p className="mt-1 font-normal">{entry.title}</p>}</td><td className="break-words p-3">{entry.season}</td><td className="whitespace-pre-wrap break-words p-3">{entry.featuredProduct}</td><td className="whitespace-pre-wrap break-words p-3">{entry.campaignIdea}</td><td className="whitespace-pre-wrap break-words p-3">{entry.notes}</td>{editable && <td className="p-3">{editButton(entry)}</td>}</tr>)}
+      <div className="overflow-x-auto rounded-md border"><table className={`min-w-[850px] ${compactTable}`}><thead className="bg-[#203864] text-white"><tr>{["Ay", "Sezon", "Ana Ürün Odağı", "Ana Kampanya Önerisi", "Operasyon / Pazarlama Aksiyonu", ...(editable ? ["İşlem"] : [])].map((h, i) => <th key={h} className={`p-3 ${monthlyColumns[i]}`}>{h}</th>)}</tr></thead><tbody>
+        {visible.filter(e => e.kind === "MONTHLY").map(entry => <tr key={entry.id} className="border-t align-top even:bg-gray-50"><td className="p-3 font-semibold">{marketingMonths[entry.month - 1]}{entry.title !== marketingMonths[entry.month - 1] && <p className="mt-1 font-normal"><AgendaText>{entry.title}</AgendaText></p>}</td><td className="break-words p-3"><AgendaText>{entry.season}</AgendaText></td><td className="whitespace-pre-wrap break-words p-3"><AgendaText>{entry.featuredProduct}</AgendaText></td><td className="whitespace-pre-wrap break-words p-3"><AgendaText>{entry.campaignIdea}</AgendaText></td><td className="whitespace-pre-wrap break-words p-3"><AgendaText>{entry.notes}</AgendaText></td>{editable && <td className="p-3">{editButton(entry)}</td>}</tr>)}
         {!visible.some(e => e.kind === "MONTHLY") && <tr><td colSpan={editable ? 6 : 5} className="p-3 text-muted-foreground">Kampanya planı bulunamadı.</td></tr>}
       </tbody></table></div>
     </section>

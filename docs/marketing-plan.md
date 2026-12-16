@@ -10,4 +10,5 @@
 - Kayitlar version kontroluyle guncellenir. Audit kaydi ayni transaction icindedir. Eski surum, gecersiz tarih ve baska yila tasima reddedilir.
 - Yerel izole test: 47 kaynak satiri Excel ile alan alan eslesti; gercek giris, etkinlik/aylik plan olusturma, guncelleme, eski surum reddi, tarih kontrolu, sube kullanicisi yazma reddi ve anonim yonlendirme test edildi.
 - Tarayici: Masaustu 1440x900 ve mobil 390x844; kaydet/duzenle/yenile, arama ve ay filtresi kontrol edildi.
+- Kompakt masaustu gorunumu: 1024, 1366 ve 1920 px genisliklerde iki tabloda da scrollWidth=clientWidth dogrulandi. Sutunlar yuzdeliktir; uzun metinler iki satir ozetlenir, tiklaninca acilir. Mobil kaydirma ve duzenleme modali korunur. Yalniz sunum degisiklidir; veri veya migration degisikligi yoktur.
 - Orijinal Excel degistirilmedi. Uygulama kayitlari canliya gecildikten sonra PostgreSQL'de saklanir; Excel'e cift yonlu otomatik yazma yapilmaz.
