@@ -65,6 +65,7 @@ export const navigationGroups: NavigationGroup[] = [
       item("locations", "navigation.locations", "/locations", "MapPinned"),
       item("pipeline", "navigation.pipeline", "/pipeline", "Columns3"),
       item("tasks", "navigation.tasks", "/tasks", "CheckSquare"),
+      item("reports", "navigation.leadReports", "/reports", "LineChart"),
     ],
   },
   {
@@ -133,12 +134,6 @@ export const navigationGroups: NavigationGroup[] = [
     key: "navigationGroups.documents",
     icon: "FolderOpen",
     children: [item("documents", "navigation.documents", "/documents", "FolderOpen")],
-  },
-  {
-    id: "reports",
-    key: "navigationGroups.reports",
-    icon: "LineChart",
-    children: [item("reports", "navigation.reports", "/reports", "LineChart")],
   },
   {
     id: "system",

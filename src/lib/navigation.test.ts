@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isNavigationItemActive, navigationGroups, visibleNavigationForRole } from "@/lib/navigation";
+import { activeNavigationGroupId, isNavigationItemActive, navigationGroups, visibleNavigationForRole } from "@/lib/navigation";
+
+test("lead reports belong to franchise without changing route or permissions", () => {
+  assert.equal(navigationGroups.some(group => group.id === "reports"), false);
+  const reports = navigationGroups.find(group => group.id === "franchise")!.children.find(item => item.id === "reports")!;
+  assert.equal(reports.href, "/reports");
+  assert.equal(reports.key, "navigation.leadReports");
+  assert.equal(activeNavigationGroupId(navigationGroups, "/reports"), "franchise");
+  assert.equal(visibleNavigationForRole("GENERAL_MANAGER", []).groups.flatMap(g => g.children).some(i => i.id === "reports"), false);
+  assert.equal(visibleNavigationForRole("GENERAL_MANAGER").groups.find(g => g.id === "franchise")?.children.some(i => i.id === "reports"), true);
+});
 
 test("navigation IDs are unique and only the deliberate central approval shortcut repeats", () => {
   const items = navigationGroups.flatMap(group => group.children);
