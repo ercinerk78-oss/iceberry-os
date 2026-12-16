@@ -145,6 +145,12 @@ export function supplyTestScore(coverage: Prisma.Decimal.Value) {
   const value = new Prisma.Decimal(coverage);
   return value.gte(100) ? 100 : value.gte(90) ? 85 : value.gte(80) ? 65 : value.gte(60) ? 35 : 0;
 }
+export function supplyForHistoricalTrial(result: HealthCriterionResult, historicalTrial: boolean): HealthCriterionResult {
+  const score = result.rawInputSnapshot.testScore;
+  if (!historicalTrial || result.code !== "SUPPLY" || result.method !== "4.1-supply-bimonthly-gross-27-shadow" || result.dataStatus !== "WAITING_VERIFICATION" || typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 100) return result;
+  return { ...result, score, dataStatus: "CALCULATED", method: "4.2-supply-november-trial-weighted",
+    message: "Kasım 2026 denemesi: doğrulanmış merkez alımı, KDV dahil cironun %27 hedefiyle karşılaştırıldı. Deneme toplamına %8 ağırlıkla katılır; resmî puanlar değişmez." };
+}
 export function supplyHealth(input: { netRevenue: Prisma.Decimal.Value | null; netPurchases: Prisma.Decimal.Value | null; expectedRatio: number | null; activeDays: number | null; sourceRecordIds: string[]; issues: string[] }) {
   const raw: Record<string, unknown> = { netRevenue: input.netRevenue?.toString() ?? null, netPurchases: input.netPurchases?.toString() ?? null, expectedRatio: input.expectedRatio, activeDays: input.activeDays, testMode: true, issues: input.issues };
   if (input.activeDays == null || input.activeDays < 30) return healthResult("SUPPLY", "WAITING_DATA", "En az 30 günlük doğrulanmış faaliyet bilgisi gerekiyor; ceza uygulanmadı.", null, raw, input.sourceRecordIds);

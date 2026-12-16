@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { healthCodes, healthPeriod, healthResult, HEALTH_SUPPLY_TARGET, portalHealth, bimonthlyRevenueHealth, revenueHealth, summarizeHealth, supplyHealth, DAY_MS } from "./health-v4";
+import { healthCodes, healthPeriod, healthResult, HEALTH_SUPPLY_TARGET, portalHealth, bimonthlyRevenueHealth, revenueHealth, summarizeHealth, supplyHealth, supplyForHistoricalTrial, DAY_MS } from "./health-v4";
 import { confirmedCentralPurchases } from "./health-v4-supply";
 import { evaluationBranchWhere, isEvaluationExcludedHotel } from "../branch-evaluation-eligibility";
 
@@ -36,7 +36,7 @@ export async function loadHealthV4Preview(tx: Prisma.TransactionClient, branchId
     Object.assign(revenueResult.rawInputSnapshot, { testMode: true });
     supply.message = completeRevenue ? supply.message : "Kasım 2026 için geçerli KDV dahil ciro bekleniyor.";
   }
-  const results = [revenueResult, finance, portalHealth(assignments, period.asOf), supply];
+  const results = [revenueResult, finance, portalHealth(assignments, period.asOf), supplyForHistoricalTrial(supply, period.historicalTrial)];
   if (branch.openingDate && branch.openingDate > period.start && branch.openingDate < period.end) results[0] = healthResult("REVENUE", "WAITING_VERIFICATION", "Açılış dönemi hedefi doğrulanmalıdır; otomatik bölünmedi.");
   if (!period.complete) results[0] = healthResult("REVENUE", "WAITING_DATA", "İki aylık dönem henüz tamamlanmadı.");
   for (const code of healthCodes) if (!results.some(row => row.code === code)) results.push(healthResult(code, "WAITING_DATA", "Manuel veri bekleniyor."));
