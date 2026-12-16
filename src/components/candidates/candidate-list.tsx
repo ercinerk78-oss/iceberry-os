@@ -27,6 +27,7 @@ type CandidateListProps = {
   tagOptions?: string[];
   availableLocations?: { id: string; name: string; city: string; district: string | null }[];
   initialQuery?: string;
+  serverSearch?: boolean;
   initialLeadId?: string;
   initialStatus?: string;
   initialFollowUp?: string;
@@ -47,6 +48,7 @@ export function CandidateList({
   tagOptions = [],
   availableLocations = [],
   initialQuery = "",
+  serverSearch = false,
   initialLeadId,
   initialStatus,
   initialFollowUp,
@@ -58,6 +60,16 @@ export function CandidateList({
   const router = useRouter();
   const [refreshPending, startRefresh] = useTransition();
   const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    if (!serverSearch || query.trim() === initialQuery.trim()) return;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (query.trim()) params.set("q", query.trim());
+      else params.delete("q");
+      startRefresh(() => router.replace(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false }));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [query, initialQuery, serverSearch, router]);
   const [city, setCity] = useState(ALL);
   const [status, setStatus] = useState(initialStatus || ALL);
   const [followUp, setFollowUp] = useState(initialFollowUp || ALL);
@@ -154,7 +166,7 @@ export function CandidateList({
         .toLocaleLowerCase("tr");
 
       return (
-        (!q || text.includes(q)) &&
+        (serverSearch || !q || text.includes(q)) &&
         (city === ALL || item.city === city) &&
         (status === ALL || rowStatus === status) &&
         (followUp !== "overdue" || (!!nextFollowUpAt && new Date(nextFollowUpAt).getTime() < effectiveReferenceNow)) &&
@@ -170,7 +182,7 @@ export function CandidateList({
       if (sort === "Takip yakın") return dateValue(rowFollowUp(a)) - dateValue(rowFollowUp(b));
       return dateValue(b.date) - dateValue(a.date);
     });
-  }, [city, effectiveReferenceNow, followUp, query, rows, selectedConcepts, selectedTags, sort, status, temperature]);
+  }, [city, effectiveReferenceNow, followUp, query, rows, selectedConcepts, selectedTags, sort, status, temperature, serverSearch]);
 
   const scoreDistribution = candidateScoreDistribution(filtered.flatMap(row => row.type === "candidate" ? [row.candidate] : []));
 
@@ -194,6 +206,8 @@ export function CandidateList({
               <CardTitle>{view === "passive" ? "Pasif Franchise Adayları" : "Franchise Adayları"}</CardTitle>
               <p className="mt-1 text-sm text-[#65705f]">
                 {filtered.length} kayıt gösteriliyor. {view === "passive" ? `${passiveCount} pasif aday arşivde tutuluyor.` : `${activeCount} aktif franchise adayı yönetiliyor.`}
+                {serverSearch && !initialQuery && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama tüm adayları kapsar." : ""}
+                {serverSearch && refreshPending ? " Aranıyor…" : ""}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button asChild size="sm" variant={view === "active" ? "default" : "outline"} className={view === "active" ? "bg-[#17201b] text-white" : ""}>

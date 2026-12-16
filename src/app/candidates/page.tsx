@@ -34,6 +34,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
           ...(digits ? [{ phone: containsInsensitive(digits) }] : []),
           { email: containsInsensitive(q) },
           { city: containsInsensitive(q) },
+          { district: containsInsensitive(q) },
           { investmentBudget: containsInsensitive(q) },
           { interestedConcept: containsInsensitive(q) },
           { generalNotes: containsInsensitive(q) },
@@ -67,8 +68,8 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         concepts: { include: { concept: true } },
         tags: { include: { tag: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: CANDIDATE_LIST_LIMIT,
+      orderBy: [{ qualificationScore: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
+      ...(q ? {} : { take: CANDIDATE_LIST_LIMIT }),
     }),
     prisma.concept.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     prisma.candidateLocation.findMany({
@@ -89,6 +90,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         tagOptions={Array.from(new Set(records.flatMap((record) => record.tags.map(({ tag }) => tag.name)))).sort((a, b) => a.localeCompare(b, "tr"))}
         availableLocations={availableLocations}
         initialQuery={q ?? ""}
+        serverSearch
         initialStatus={params.status}
         initialFollowUp={params.followUp}
         referenceNow={referenceNow.getTime()}
