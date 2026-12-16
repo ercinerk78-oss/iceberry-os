@@ -6,6 +6,7 @@ import { activeCandidateWhere } from "@/lib/active-records";
 import { toCandidate } from "@/lib/candidates";
 import { prisma } from "@/lib/prisma";
 import { containsInsensitive, phoneDigits } from "@/lib/search";
+import { candidateScoreDistribution } from "@/lib/candidate-score-distribution";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       ? { AND: [{ archivedAt: { not: null } }, ...(searchWhere ? [searchWhere] : [])] }
       : activeCandidateWhere(searchWhere);
 
-  const [records, concepts, availableLocations, activeCount, passiveCount] = await Promise.all([
+  const [records, concepts, availableLocations, activeCount, passiveCount, scoreRecords] = await Promise.all([
     prisma.franchiseCandidate.findMany({
       where: candidateWhere,
       include: {
@@ -80,6 +81,10 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     }),
     prisma.franchiseCandidate.count({ where: activeCandidateWhere() }),
     prisma.franchiseCandidate.count({ where: { archivedAt: { not: null } } }),
+    prisma.franchiseCandidate.findMany({
+      where: view === "passive" ? { archivedAt: { not: null } } : activeCandidateWhere(),
+      select: { qualificationScore: true },
+    }),
   ]);
 
   return (
@@ -91,6 +96,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         availableLocations={availableLocations}
         initialQuery={q ?? ""}
         serverSearch
+        totalScoreDistribution={candidateScoreDistribution(scoreRecords)}
         initialStatus={params.status}
         initialFollowUp={params.followUp}
         referenceNow={referenceNow.getTime()}

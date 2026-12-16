@@ -28,6 +28,7 @@ type CandidateListProps = {
   availableLocations?: { id: string; name: string; city: string; district: string | null }[];
   initialQuery?: string;
   serverSearch?: boolean;
+  totalScoreDistribution?: CandidateScoreDistribution;
   initialLeadId?: string;
   initialStatus?: string;
   initialFollowUp?: string;
@@ -49,6 +50,7 @@ export function CandidateList({
   availableLocations = [],
   initialQuery = "",
   serverSearch = false,
+  totalScoreDistribution,
   initialLeadId,
   initialStatus,
   initialFollowUp,
@@ -184,7 +186,7 @@ export function CandidateList({
     });
   }, [city, effectiveReferenceNow, followUp, query, rows, selectedConcepts, selectedTags, sort, status, temperature, serverSearch]);
 
-  const scoreDistribution = candidateScoreDistribution(filtered.flatMap(row => row.type === "candidate" ? [row.candidate] : []));
+  const scoreDistribution = totalScoreDistribution ?? candidateScoreDistribution(filtered.flatMap(row => row.type === "candidate" ? [row.candidate] : []));
 
   const reset = () => {
     setQuery("");
