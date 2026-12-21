@@ -7,6 +7,7 @@ import { toCandidate } from "@/lib/candidates";
 import { prisma } from "@/lib/prisma";
 import { containsInsensitive, phoneDigits } from "@/lib/search";
 import { candidateScoreDistribution } from "@/lib/candidate-score-distribution";
+import { candidateFilterConditions } from "@/lib/candidate-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ type Params = {
   followUp?: string;
   view?: string;
   tag?: string | string[];
+  city?: string;
+  temperature?: string;
+  concept?: string | string[];
 };
 
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -29,6 +33,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const digits = phoneDigits(q);
   const view = params.view === "passive" ? "passive" : "active";
   const selectedTags = (Array.isArray(params.tag) ? params.tag : [params.tag]).filter((tag): tag is string => !!tag?.trim());
+  const filterConditions = candidateFilterConditions(params);
   const searchWhere: Prisma.FranchiseCandidateWhereInput | undefined = q
     ? {
         OR: [
@@ -61,11 +66,12 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     view === "passive"
       ? { AND: [{ archivedAt: { not: null } }, ...(searchWhere ? [searchWhere] : [])] }
       : activeCandidateWhere(searchWhere);
-  const candidateWhere: Prisma.FranchiseCandidateWhereInput = selectedTags.length
+  const taggedWhere: Prisma.FranchiseCandidateWhereInput = selectedTags.length
     ? { AND: [viewWhere, { tags: { some: { tag: { OR: selectedTags.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) } } } }] }
     : viewWhere;
+  const candidateWhere: Prisma.FranchiseCandidateWhereInput = { AND: [taggedWhere, ...filterConditions] };
 
-  const [records, concepts, availableLocations, activeCount, passiveCount, scoreRecords, tags] = await Promise.all([
+  const [records, concepts, availableLocations, activeCount, passiveCount, scoreRecords, tags, filterRecords] = await Promise.all([
     prisma.franchiseCandidate.findMany({
       where: candidateWhere,
       include: {
@@ -75,7 +81,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         tags: { include: { tag: true } },
       },
       orderBy: [{ qualificationScore: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
-      ...(q || selectedTags.length ? {} : { take: CANDIDATE_LIST_LIMIT }),
+      ...(q || selectedTags.length || filterConditions.length ? {} : { take: CANDIDATE_LIST_LIMIT }),
     }),
     prisma.concept.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     prisma.candidateLocation.findMany({
@@ -95,13 +101,21 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       select: { name: true },
       orderBy: { name: "asc" },
     }),
+    prisma.franchiseCandidate.findMany({
+      where: view === "passive" ? { archivedAt: { not: null } } : activeCandidateWhere(),
+      select: { city: true, status: true, temperature: true, interestedConcept: true },
+    }),
   ]);
 
   return (
     <AppShell activeHref="/candidates" eyebrow="Franchise CRM" title={view === "passive" ? "Pasif Franchise Adayları" : "Franchise Adayları"}>
       <CandidateList
         candidates={records.map(toCandidate)}
-        conceptOptions={concepts.map((concept) => concept.name)}
+        conceptOptions={[...concepts.map((concept) => concept.name), ...filterRecords.map((record) => record.interestedConcept)]}
+        filterOptions={filterRecords}
+        initialCity={params.city}
+        initialTemperature={params.temperature}
+        initialConcepts={Array.isArray(params.concept) ? params.concept : params.concept ? [params.concept] : []}
         tagOptions={tags.map((tag) => tag.name)}
         availableLocations={availableLocations}
         initialQuery={q ?? ""}

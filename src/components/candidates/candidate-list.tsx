@@ -28,6 +28,10 @@ type CandidateListProps = {
   availableLocations?: { id: string; name: string; city: string; district: string | null }[];
   initialQuery?: string;
   initialTags?: string[];
+  initialCity?: string;
+  initialTemperature?: string;
+  initialConcepts?: string[];
+  filterOptions?: { city: string; status: string; temperature: string }[];
   serverSearch?: boolean;
   totalScoreDistribution?: CandidateScoreDistribution;
   initialLeadId?: string;
@@ -51,6 +55,10 @@ export function CandidateList({
   availableLocations = [],
   initialQuery = "",
   initialTags = [],
+  initialCity = ALL,
+  initialTemperature = ALL,
+  initialConcepts = [],
+  filterOptions,
   serverSearch = false,
   totalScoreDistribution,
   initialLeadId,
@@ -67,23 +75,32 @@ export function CandidateList({
   const [selectedTags, setSelectedTags] = useState<string[]>(initialTags);
   const tagKey = JSON.stringify(selectedTags);
   const initialTagKey = JSON.stringify(initialTags);
+  const [city, setCity] = useState(initialCity);
+  const [status, setStatus] = useState(initialStatus || ALL);
+  const [selectedConcepts, setSelectedConcepts] = useState<string[]>(initialConcepts);
+  const [temperature, setTemperature] = useState(initialTemperature);
+  const filterKey = JSON.stringify({ city, status, temperature, concepts: selectedConcepts });
+  const initialFilterKey = JSON.stringify({ city: initialCity, status: initialStatus || ALL, temperature: initialTemperature, concepts: initialConcepts });
   useEffect(() => {
-    if (!serverSearch || (query.trim() === initialQuery.trim() && tagKey === initialTagKey)) return;
+    if (!serverSearch || (query.trim() === initialQuery.trim() && tagKey === initialTagKey && filterKey === initialFilterKey)) return;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       if (query.trim()) params.set("q", query.trim());
       else params.delete("q");
       params.delete("tag");
       for (const tag of JSON.parse(tagKey) as string[]) params.append("tag", tag);
+      const filters = JSON.parse(filterKey) as { city: string; status: string; temperature: string; concepts: string[] };
+      for (const field of ["city", "status", "temperature"] as const) {
+        if (filters[field] !== ALL) params.set(field, filters[field]);
+        else params.delete(field);
+      }
+      params.delete("concept");
+      for (const concept of filters.concepts) params.append("concept", concept);
       startRefresh(() => router.replace(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false }));
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [query, initialQuery, serverSearch, router, tagKey, initialTagKey]);
-  const [city, setCity] = useState(ALL);
-  const [status, setStatus] = useState(initialStatus || ALL);
+  }, [query, initialQuery, serverSearch, router, tagKey, initialTagKey, filterKey, initialFilterKey]);
   const [followUp, setFollowUp] = useState(initialFollowUp || ALL);
-  const [selectedConcepts, setSelectedConcepts] = useState<string[]>([]);
-  const [temperature, setTemperature] = useState(ALL);
   const [sort, setSort] = useState("Puan öncelikli");
   const [open, setOpen] = useState(false);
   const effectiveReferenceNow = referenceNow ?? 0;
@@ -128,12 +145,12 @@ export function CandidateList({
   }, [open, selectedLead, refreshPending, router]);
 
   const values = (items: string[]) => Array.from(new Set(items.filter(Boolean))).sort((a, b) => a.localeCompare(b, "tr"));
-  const cityOptions = values([...candidates.map((candidate) => candidate.city), ...leads.map((lead) => lead.city)]);
+  const cityOptions = values([...(filterOptions ?? candidates).map((candidate) => candidate.city), ...leads.map((lead) => lead.city)]);
   const statusOptions = values([
-    ...candidates.map((candidate) => candidate.status),
+    ...(filterOptions ?? candidates).map((candidate) => candidate.status),
     ...leads.flatMap((lead) => [lead.processStatus || lead.status, lead.status]),
   ]);
-  const temperatureOptions = values(candidates.map((candidate) => candidate.temperature));
+  const temperatureOptions = values((filterOptions ?? candidates).map((candidate) => candidate.temperature));
   const conceptFilterOptions = values([
     ...conceptOptions,
     ...candidates.flatMap((candidate) => candidate.concepts.map((item) => item.name)),
@@ -175,12 +192,12 @@ export function CandidateList({
 
       return (
         (serverSearch || !q || text.includes(q)) &&
-        (city === ALL || item.city === city) &&
-        (status === ALL || rowStatus === status) &&
+        (serverSearch || city === ALL || item.city === city) &&
+        (serverSearch || status === ALL || rowStatus === status) &&
         (followUp !== "overdue" || (!!nextFollowUpAt && new Date(nextFollowUpAt).getTime() < effectiveReferenceNow)) &&
-        (!selectedConcepts.length || selectedConcepts.some((concept) => concepts.includes(concept) || primaryConcept === concept)) &&
+        (serverSearch || !selectedConcepts.length || selectedConcepts.some((concept) => concepts.includes(concept) || primaryConcept === concept)) &&
         (serverSearch || !selectedTags.length || selectedTags.some((tag) => rowTags.includes(tag))) &&
-        (temperature === ALL || rowTemperature === temperature)
+        (serverSearch || temperature === ALL || rowTemperature === temperature)
       );
     });
 
@@ -214,7 +231,7 @@ export function CandidateList({
               <CardTitle>{view === "passive" ? "Pasif Franchise Adayları" : "Franchise Adayları"}</CardTitle>
               <p className="mt-1 text-sm text-[#65705f]">
                 {filtered.length} kayıt gösteriliyor. {view === "passive" ? `${passiveCount} pasif aday arşivde tutuluyor.` : `${activeCount} aktif franchise adayı yönetiliyor.`}
-                {serverSearch && !initialQuery && !initialTags.length && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama tüm adayları kapsar." : ""}
+                {serverSearch && !initialQuery && !initialTags.length && initialCity === ALL && (!initialStatus || initialStatus === ALL) && initialTemperature === ALL && !initialConcepts.length && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama ve filtreler tüm adayları kapsar." : ""}
                 {serverSearch && refreshPending ? " Aranıyor…" : ""}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
