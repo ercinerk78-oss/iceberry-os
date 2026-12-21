@@ -28,18 +28,29 @@ test("physical health requires approved branch-matched report and preserves the 
   assert.equal(result.result.score, 85);
   assert.equal(result.criticalFoodSafetyVerified, true);
   assert.equal(physicalAuditHealth({ ...audit, auditDate: new Date(now.getTime() - 90 * 86400000) }, "branch", now, now).result.dataStatus, "CALCULATED");
-  assert.equal(physicalAuditHealth({ ...audit, auditDate: new Date(now.getTime() - 90 * 86400000 - 1) }, "branch", now, now).result.dataStatus, "STALE");
+  assert.equal(physicalAuditHealth({ ...audit, auditDate: new Date(now.getTime() - 90 * 86400000 - 1) }, "branch", now, now).result.dataStatus, "CALCULATED");
   for (const patch of [{ status: "DRAFT" }, { reportDocument: null }, { approvedById: null }, { branchId: "other" }, { score: null }, { approvedAt: new Date("2026-12-01") }]) {
     const result = physicalAuditHealth({ ...audit, ...patch }, "branch", now, now);
     assert.equal(result.result.score, null);
     assert.equal(result.criticalFoodSafetyVerified, false);
   }
 });
-test("reports older than 90 days do not contribute points, open safety still matters", () => {
+test("latest approved report continues to contribute after 90 days and preserves open safety flags", () => {
   const result = physicalAuditHealth({ ...audit, auditDate: new Date(now.getTime() - 91 * 86400000) }, "branch", now, now);
-  assert.equal(result.result.dataStatus, "STALE");
-  assert.equal(result.result.score, null);
+  assert.equal(result.result.dataStatus, "CALCULATED");
+  assert.equal(result.result.score, 85);
   assert.equal(result.criticalFoodSafetyVerified, true);
+});
+
+test("Afyon June report contributes to November while unapproved and future reports do not", () => {
+  const june = { ...audit, auditDate: new Date("2026-06-05T00:00:00+03:00"), score: 70 };
+  assert.equal(physicalAuditHealth(june, "branch", now, now).result.score, 70);
+  assert.equal(physicalAuditHealth({ ...june, status: "DRAFT" }, "branch", now, now).result.score, null);
+  assert.equal(physicalAuditHealth({ ...june, auditDate: new Date("2099-01-01") }, "branch", new Date("2099-02-01"), now).result.score, null);
+  assert.equal(physicalAuditHealth({ ...june, auditDate: new Date("invalid") }, "branch", now, now).result.score, null);
+  const loader = readFileSync("src/lib/operations/health-v4-draft.ts", "utf8");
+  assert.match(loader, /orderBy: \[\{ auditDate: "desc" \}/);
+  assert.match(loader, /audits.find\(row => row.status === "APPROVED"/);
 });
 test("report validation rejects duplicates, foreign branches, archives and future dates", () => {
   assert.doesNotThrow(() => validatePhysicalReport(report, "branch", now, now));

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 
-export const HEALTH_V4_VERSION = "4.2.0-manual-finance";
+export const HEALTH_V4_VERSION = "4.3.0-latest-approved-physical";
 export const HEALTH_SUPPLY_TARGET = 27;
 export function healthPeriod(value: string, now = new Date(), allowTrial = false) {
   if (value === "2026-11" && allowTrial) {

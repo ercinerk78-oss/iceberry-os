@@ -22,13 +22,11 @@ export type PhysicalHealthAudit = {
 };
 export function physicalAuditHealth(audit: PhysicalHealthAudit | null, branchId: string, activityEnd: Date, asOf: Date) {
   const waiting = () => ({ result: healthResult("PHYSICAL_AUDIT", "WAITING_DATA", "Onaylı ve rapora bağlı fiziki denetim bekleniyor."), criticalFoodSafetyVerified: false });
-  if (!audit || audit.branchId !== branchId || audit.status !== "APPROVED" || !audit.approvedAt || audit.approvedAt > asOf || !audit.approvedById || audit.auditDate >= activityEnd || !audit.reportDocument || audit.reportDocument.branchId !== branchId || audit.reportDocument.archivedAt || !audit.reportDocument.filePath || audit.reportDocument.fileSize <= 0 || audit.score == null || !Number.isFinite(audit.score) || audit.score < 0 || audit.score > 100) return waiting();
+  if (!audit || audit.branchId !== branchId || audit.status !== "APPROVED" || !audit.approvedAt || !Number.isFinite(audit.approvedAt.getTime()) || audit.approvedAt > asOf || !audit.approvedById || !Number.isFinite(audit.auditDate.getTime()) || audit.auditDate > asOf || audit.auditDate >= activityEnd || !audit.reportDocument || audit.reportDocument.branchId !== branchId || audit.reportDocument.archivedAt || !audit.reportDocument.filePath || audit.reportDocument.fileSize <= 0 || audit.score == null || !Number.isFinite(audit.score) || audit.score < 0 || audit.score > 100) return waiting();
   const ageDays = Math.floor((activityEnd.getTime() - audit.auditDate.getTime()) / DAY_MS);
-  const stale = activityEnd.getTime() - audit.auditDate.getTime() > 90 * DAY_MS;
   return {
-    result: healthResult("PHYSICAL_AUDIT", stale ? "STALE" : "CALCULATED", stale ? "Denetim raporu 90 günden eski; yeni denetim gerekiyor." : "Merkez onaylı raporun manuel puanı kullanıldı.", stale ? null : audit.score,
-      { auditDate: audit.auditDate.toISOString(), ageDays, criticalFoodSafetyOpen: audit.healthCriticalFoodSafetyOpen }, [audit.id, audit.reportDocument.id], "4.0-physical-approved-report"),
-    // A verified open safety issue remains critical even when its report gets stale.
+    result: healthResult("PHYSICAL_AUDIT", "CALCULATED", "Dönem için geçerli en son merkez onaylı denetim raporunun puanı kullanıldı.", audit.score,
+      { auditDate: audit.auditDate.toISOString(), ageDays, criticalFoodSafetyOpen: audit.healthCriticalFoodSafetyOpen }, [audit.id, audit.reportDocument.id], "4.3-physical-latest-approved-report"),
     criticalFoodSafetyVerified: audit.healthCriticalFoodSafetyOpen,
   };
 }
