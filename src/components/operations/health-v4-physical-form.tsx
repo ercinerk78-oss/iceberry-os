@@ -20,7 +20,7 @@ export function HealthPhysicalForm({ branchId, documents, audits, canApprove }: 
   const change = (field: "reportDocumentId" | "auditDate" | "auditor" | "score" | "summary", value: string) => setValues(current => ({ ...current, [field]: value }));
   return <section className="space-y-4 border-t pt-5">
     <h2 className="text-lg font-semibold">Fiziki Denetim Raporu</h2>
-    <form action={action} className="space-y-3">
+    <form action={action} onReset={event => event.preventDefault()} className="space-y-3">
       <input type="hidden" name="branchId" value={branchId} />
       <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="min-w-0 text-sm">Denetim raporu<select name="reportDocumentId" required className={fieldClass} value={values.reportDocumentId} onChange={event => change("reportDocumentId", event.target.value)}><option value="" disabled>Rapor seçin</option>{documents.map(row => <option key={row.id} value={row.id}>{row.originalFileName}</option>)}</select></label>

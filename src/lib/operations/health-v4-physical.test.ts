@@ -14,6 +14,7 @@ test("physical form preserves all entered fields when a server action resolves w
   for (const field of ["critical", "foodSafetyOpen"]) assert.ok(form.includes(`checked={values.${field}}`));
   assert.match(form, /role=\{state.success \? "status" : "alert"\}/);
   assert.doesNotMatch(form, /\.reset\(/);
+  assert.match(form, /onReset=\{event => event.preventDefault\(\)\}/);
 });
 
 test("physical action separates success and failure and never deletes manual evaluation inputs", () => {
