@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { saveHealthDraftAction } from "@/app/operations/health/actions";
 import type { ManualHealthInputs } from "@/lib/operations/health-v4-manual";
 import { formatRevenueEntry, revenueEntryValue } from "@/lib/revenue-entry";
+import { HealthPhysicalFields } from "./health-v4-physical-form";
 
 const groups = [
   ["finance", "Finansal Yükümlülükler · Muhasebe Programı", [["amountDue", "Dönemde vadesi gelen royalty (TL)"], ["paid", "Bu borçlara yapılan toplam tahsilat (TL)"], ["onTime", "Tahsilatın vadesinde ödenen kısmı (TL)"], ["maxOverdueDays", "Açık borçta en uzun gecikme (gün)"]]],
@@ -16,7 +17,7 @@ const groups = [
 ] as const;
 const inputClass = "mt-1 block h-10 w-full rounded-md border bg-white px-3 text-sm";
 
-export function HealthManualForm({ branchId, month, initial, version, locked, canEditFinance = false }: { branchId: string; month: string; initial: ManualHealthInputs; version: string; locked: boolean; canEditFinance?: boolean }) {
+export function HealthManualForm({ branchId, month, initial, version, locked, canEditFinance = false, documents = [] }: { branchId: string; month: string; initial: ManualHealthInputs; version: string; locked: boolean; canEditFinance?: boolean; documents?: { id: string; originalFileName: string }[] }) {
   const [state, action, pending] = useActionState(saveHealthDraftAction, { message: "", version });
   const [values, setValues] = useState<Record<string, Record<string, unknown>>>(() => Object.fromEntries(groups.map(([key]) => [key, Object.fromEntries(Object.entries(initial[key] ?? {}).map(([name, value]) => [name, key === "finance" && typeof value === "number" && name !== "maxOverdueDays" ? value.toLocaleString("tr-TR", { maximumFractionDigits: 3 }) : value]))])));
   const [platforms, setPlatforms] = useState(() => (initial.delivery ?? []).map((row, index) => ({ ...row, key: index })));
@@ -28,8 +29,8 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
   }
   if (platforms.length) inputs.delivery = platforms.map(({ name, stars, reviews }) => ({ name, stars, reviews }));
   return <section className="border-t pt-5">
-    <h2 className="text-lg font-semibold">Dönem Manuel Verileri</h2>
-    <form action={action} className="mt-4 space-y-5">
+    <h2 className="text-lg font-semibold">Dönem Kriterleri</h2>
+    <form action={action} onReset={event => event.preventDefault()} className="mt-4 space-y-5">
       <input type="hidden" name="branchId" value={branchId} /><input type="hidden" name="month" value={month} />
       <input type="hidden" name="version" value={state.version} /><input type="hidden" name="inputs" value={JSON.stringify(inputs)} />
       <fieldset disabled={locked || pending} className="space-y-5 disabled:opacity-60">
@@ -50,7 +51,8 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
           </div>)}
           <Button type="button" variant="outline" onClick={() => setPlatforms(old => [...old, { key: Date.now(), name: "", stars: 1, reviews: 1 }])}><Plus className="size-4" />Platform Ekle</Button>
         </fieldset>
-        <Button type="submit">{pending ? "Kaydediliyor…" : "Taslağı Kaydet"}</Button>
+        <HealthPhysicalFields documents={documents} optional />
+        <Button type="submit">{pending ? "Kaydediliyor…" : "Kaydet"}</Button>
       </fieldset>
       {state.message ? <p role="status" className="text-sm">{state.message}</p> : null}
       {locked ? <p className="text-sm">Bu değerlendirme düzenlemeye kapalı.</p> : null}

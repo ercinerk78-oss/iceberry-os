@@ -9,6 +9,9 @@ import { healthPeriod, supplyHealth, HEALTH_SUPPLY_TARGET } from "@/lib/operatio
 import { manualHealthSchema } from "@/lib/operations/health-v4-manual";
 import { saveMonthlyHealthDraft } from "@/lib/operations/health-v4-draft";
 import { hasPermissionWithOverrides } from "@/lib/permissions";
+import { optionalPhysicalHealthInput, saveOptionalHealthAudit } from "@/lib/operations/health-v4-save";
+import { HealthAuditError } from "@/lib/operations/health-v4-physical";
+import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
 export async function saveHealthDraftAction(_state: { message: string; version: string }, form: FormData) {
   const version = String(form.get("version") ?? "");
@@ -26,12 +29,20 @@ export async function saveHealthDraftAction(_state: { message: string; version: 
     if (!parsed.success) return { message: "Eksik veya geçersiz alan var. Vadesinde ödeme ≤ tahsilat ≤ vadesi gelen tutar olmalı; doğrulama kutularını da kontrol edin.", version };
     const canEditFinance = hasPermissionWithOverrides(user.role, "finance", user.permissions);
     if (parsed.data.finance && !canEditFinance) return { message: "Finansal yükümlülükleri değiştirme yetkiniz yok.", version };
-    const saved = await prisma.$transaction(tx => saveMonthlyHealthDraft(tx, branchId, month, user.id, parsed.data, version, new Date(), canEditFinance), { timeout: 60_000 });
+    const physical = optionalPhysicalHealthInput(branchId, form);
+    const saved = await prisma.$transaction(async tx => {
+      const branch = await tx.branch.findFirst({ where: evaluationBranchWhere({ id: branchId, archivedAt: null }), select: { branchName: true, concept: true, conceptType: true } });
+      if (!branch || isEvaluationExcludedHotel(branch)) throw new HealthAuditError("Şube bulunamadı veya değerlendirme dışındadır.");
+      const now = new Date();
+      const draft = await saveMonthlyHealthDraft(tx, branchId, month, user.id, parsed.data, version, now, canEditFinance);
+      await saveOptionalHealthAudit(tx, physical, user.id, now);
+      return draft;
+    }, { timeout: 60_000 });
     revalidatePath("/operations/health");
-    return { message: period.trial ? "Deneme kaydı saklandı. Resmî dönem verilerinden ayrıdır." : "İki aylık değerlendirme taslağı kaydedildi.", version: saved.updatedAt.toISOString() };
+    return { message: `${period.trial ? "Deneme kriterleri kaydedildi. Resmî dönem verilerinden ayrıdır." : "Değerlendirme kriterleri kaydedildi."}${physical ? " Fiziki denetim kaydı saklandı; mevcut onay durumu korundu." : ""}`, version: saved.updatedAt.toISOString() };
   } catch (error) {
     reportError("HEALTH_V4_DRAFT_SAVE_FAILED", error);
-    const message = error instanceof Error && /^(Bu değerlendirme kilitli|Kayıt başka bir işlemde|Gelecek ay|Geçerli bir değerlendirme)/.test(error.message) ? error.message : "Taslak kaydedilemedi. Veri bağlantısını ve gerekli veritabanı güncellemesini kontrol edin.";
+    const message = error instanceof HealthAuditError || (error instanceof Error && /^(Bu değerlendirme kilitli|Kayıt başka bir işlemde|Gelecek ay|Geçerli bir değerlendirme)/.test(error.message)) ? error.message : "Hiçbir kriter kaydedilemedi. Girişler korunuyor; bağlantıyı ve veritabanı güncellemesini kontrol edin.";
     return { message, version };
   }
 }
