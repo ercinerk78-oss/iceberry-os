@@ -8,7 +8,7 @@ import { healthPreviewScope } from "@/lib/operations/health-v4-access";
 import { HealthAuditError, physicalHealthSchema, validatePhysicalReport } from "@/lib/operations/health-v4-physical";
 import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
-export async function physicalHealthAction(_state: { message: string }, form: FormData) {
+export async function physicalHealthAction(_state: { message: string; success?: boolean }, form: FormData) {
   const user = await requirePermission("operations");
   const branchId = String(form.get("branchId") ?? "");
   try {
@@ -43,9 +43,9 @@ export async function physicalHealthAction(_state: { message: string }, form: Fo
       }
     });
     revalidatePath("/operations/health");
-    return { message: form.get("intent") === "approve" ? "Denetim onaylandı." : "Denetim kaydedildi; merkez onayı bekliyor." };
+    return { success: true, message: form.get("intent") === "approve" ? "Denetim onaylandı." : "Denetim kaydedildi; merkez onayı bekliyor. Diğer manuel kriterler için Taslağı Kaydet işlemini kullanın." };
   } catch (error) {
     reportError("HEALTH_PHYSICAL_AUDIT_FAILED", error);
-    return { message: error instanceof HealthAuditError ? error.message : "İşlem tamamlanamadı. Rapor daha önce kullanılmış olabilir; bağlantıyı ve veritabanı güncellemesini kontrol edin." };
+    return { success: false, message: error instanceof HealthAuditError ? error.message : "İşlem tamamlanamadı. Rapor daha önce kullanılmış olabilir; bağlantıyı ve veritabanı güncellemesini kontrol edin." };
   }
 }
