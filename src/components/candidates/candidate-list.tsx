@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/candidates";
 import { leadCategoryLabel, leadStatusLabel, type LeadView } from "@/lib/leads";
 import { relativeTime } from "@/lib/qualification";
 import type { Candidate } from "@/types/candidate";
-import { candidateScoreDistribution, type CandidateScoreDistribution } from "@/lib/candidate-score-distribution";
+import { candidateMatchesScoreRange, candidateScoreDistribution, type CandidateScoreDistribution } from "@/lib/candidate-score-distribution";
 
 const ALL = "Tümü";
 
@@ -29,6 +29,7 @@ type CandidateListProps = {
   initialQuery?: string;
   initialTags?: string[];
   initialCity?: string;
+  initialScoreRange?: string;
   initialTemperature?: string;
   initialConcepts?: string[];
   filterOptions?: { city: string; status: string; temperature: string }[];
@@ -56,6 +57,7 @@ export function CandidateList({
   initialQuery = "",
   initialTags = [],
   initialCity = ALL,
+  initialScoreRange = "",
   initialTemperature = ALL,
   initialConcepts = [],
   filterOptions,
@@ -79,8 +81,9 @@ export function CandidateList({
   const [status, setStatus] = useState(initialStatus || ALL);
   const [selectedConcepts, setSelectedConcepts] = useState<string[]>(initialConcepts);
   const [temperature, setTemperature] = useState(initialTemperature);
-  const filterKey = JSON.stringify({ city, status, temperature, concepts: selectedConcepts });
-  const initialFilterKey = JSON.stringify({ city: initialCity, status: initialStatus || ALL, temperature: initialTemperature, concepts: initialConcepts });
+  const [scoreRange, setScoreRange] = useState(initialScoreRange);
+  const filterKey = JSON.stringify({ city, status, temperature, concepts: selectedConcepts, score: scoreRange });
+  const initialFilterKey = JSON.stringify({ city: initialCity, status: initialStatus || ALL, temperature: initialTemperature, concepts: initialConcepts, score: initialScoreRange });
   useEffect(() => {
     if (!serverSearch || (query.trim() === initialQuery.trim() && tagKey === initialTagKey && filterKey === initialFilterKey)) return;
     const timer = window.setTimeout(() => {
@@ -89,7 +92,9 @@ export function CandidateList({
       else params.delete("q");
       params.delete("tag");
       for (const tag of JSON.parse(tagKey) as string[]) params.append("tag", tag);
-      const filters = JSON.parse(filterKey) as { city: string; status: string; temperature: string; concepts: string[] };
+      const filters = JSON.parse(filterKey) as { city: string; status: string; temperature: string; concepts: string[]; score: string };
+      if (filters.score) params.set("score", filters.score);
+      else params.delete("score");
       for (const field of ["city", "status", "temperature"] as const) {
         if (filters[field] !== ALL) params.set(field, filters[field]);
         else params.delete(field);
@@ -197,6 +202,7 @@ export function CandidateList({
         (followUp !== "overdue" || (!!nextFollowUpAt && new Date(nextFollowUpAt).getTime() < effectiveReferenceNow)) &&
         (serverSearch || !selectedConcepts.length || selectedConcepts.some((concept) => concepts.includes(concept) || primaryConcept === concept)) &&
         (serverSearch || !selectedTags.length || selectedTags.some((tag) => rowTags.includes(tag))) &&
+        (serverSearch || candidateMatchesScoreRange(row.type === "candidate" ? row.candidate.qualificationScore : null, scoreRange)) &&
         (serverSearch || temperature === ALL || rowTemperature === temperature)
       );
     });
@@ -207,7 +213,7 @@ export function CandidateList({
       if (sort === "Takip yakın") return dateValue(rowFollowUp(a)) - dateValue(rowFollowUp(b));
       return dateValue(b.date) - dateValue(a.date);
     });
-  }, [city, effectiveReferenceNow, followUp, query, rows, selectedConcepts, selectedTags, sort, status, temperature, serverSearch]);
+  }, [city, effectiveReferenceNow, followUp, query, rows, selectedConcepts, selectedTags, sort, status, temperature, serverSearch, scoreRange]);
 
   const scoreDistribution = totalScoreDistribution ?? candidateScoreDistribution(filtered.flatMap(row => row.type === "candidate" ? [row.candidate] : []));
 
@@ -219,6 +225,7 @@ export function CandidateList({
     setSelectedConcepts([]);
     setSelectedTags([]);
     setTemperature(ALL);
+    setScoreRange("");
     setSort("Puan öncelikli");
   };
 
@@ -231,7 +238,7 @@ export function CandidateList({
               <CardTitle>{view === "passive" ? "Pasif Franchise Adayları" : "Franchise Adayları"}</CardTitle>
               <p className="mt-1 text-sm text-[#65705f]">
                 {filtered.length} kayıt gösteriliyor. {view === "passive" ? `${passiveCount} pasif aday arşivde tutuluyor.` : `${activeCount} aktif franchise adayı yönetiliyor.`}
-                {serverSearch && !initialQuery && !initialTags.length && initialCity === ALL && (!initialStatus || initialStatus === ALL) && initialTemperature === ALL && !initialConcepts.length && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama ve filtreler tüm adayları kapsar." : ""}
+                {serverSearch && !initialQuery && !initialTags.length && !initialScoreRange && initialCity === ALL && (!initialStatus || initialStatus === ALL) && initialTemperature === ALL && !initialConcepts.length && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama ve filtreler tüm adayları kapsar." : ""}
                 {serverSearch && refreshPending ? " Aranıyor…" : ""}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -271,7 +278,7 @@ export function CandidateList({
               items={conceptFilterOptions}
               selected={selectedConcepts}
               setSelected={setSelectedConcepts}
-              footer={<CandidateScoreDistributionBox distribution={scoreDistribution} />}
+              footer={<CandidateScoreDistributionBox distribution={scoreDistribution} selected={scoreRange} onSelect={(range) => setScoreRange((current) => current === range ? "" : range)} />}
             />
             <MultiFilter title="Etiket filtresi" items={values([...tagOptions, ...candidates.flatMap((candidate) => candidate.tags.map((tag) => tag.name))])} selected={selectedTags} setSelected={setSelectedTags} />
             <Select value={temperature} set={setTemperature} items={temperatureOptions} label="Sıcaklık" />
@@ -381,12 +388,12 @@ function UnifiedTableRow({ row, onOpenLead }: { row: UnifiedRow; onOpenLead: (le
   );
 }
 
-function CandidateScoreDistributionBox({ distribution }: { distribution: CandidateScoreDistribution }) {
+function CandidateScoreDistributionBox({ distribution, selected, onSelect }: { distribution: CandidateScoreDistribution; selected: string; onSelect: (range: string) => void }) {
   const items = [
-    ["1-3 puan", distribution.score1To3],
-    ["4-5 puan", distribution.score4To5],
-    ["6-7 puan", distribution.score6To7],
-    ["8-10 puan", distribution.score8To10],
+    ["1-3", distribution.score1To3],
+    ["4-5", distribution.score4To5],
+    ["6-7", distribution.score6To7],
+    ["8-10", distribution.score8To10],
   ] as const;
 
   return (
@@ -394,10 +401,10 @@ function CandidateScoreDistributionBox({ distribution }: { distribution: Candida
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-[#17201b]">Yatırımcı puanı</span>
         {items.map(([label, value]) => (
-          <span key={label} className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span className="text-xs text-[#65705f]">{label}:</span>
-            <span className="font-semibold text-[#17201b]">{value}</span>
-          </span>
+          <button key={label} type="button" aria-pressed={selected === label} onClick={() => onSelect(label)} className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded border px-2 ${selected === label ? "border-[#17201b] bg-[#17201b] text-white" : "border-[#d3d9cf] bg-white text-[#17201b] hover:bg-[#edf0e9]"}`}>
+            <span className="text-xs">{label} puan:</span>
+            <span className="font-semibold">{value}</span>
+          </button>
         ))}
       </div>
     </div>

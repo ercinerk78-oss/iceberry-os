@@ -24,6 +24,7 @@ type Params = {
   city?: string;
   temperature?: string;
   concept?: string | string[];
+  score?: string;
 };
 
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -114,6 +115,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         conceptOptions={[...concepts.map((concept) => concept.name), ...filterRecords.map((record) => record.interestedConcept)]}
         filterOptions={filterRecords}
         initialCity={params.city}
+        initialScoreRange={params.score}
         initialTemperature={params.temperature}
         initialConcepts={Array.isArray(params.concept) ? params.concept : params.concept ? [params.concept] : []}
         tagOptions={tags.map((tag) => tag.name)}
