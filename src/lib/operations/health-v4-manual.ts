@@ -19,6 +19,7 @@ export const manualHealthSchema = z.object({
   instagram: z.object({ previous: count.optional(), current: count }).optional(),
   finance: manualFinanceSchema.optional(),
   historicalSupply: z.object({ grossPurchases: money, confirmed: z.literal(true) }).optional(),
+  historicalPortalExcluded: z.literal(true).optional(),
 }).strict();
 export type ManualHealthInputs = z.infer<typeof manualHealthSchema>;
 

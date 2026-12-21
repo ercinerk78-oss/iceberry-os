@@ -23,6 +23,7 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
   const [platforms, setPlatforms] = useState(() => (initial.delivery ?? []).map((row, index) => ({ ...row, key: index })));
   const [historicalPurchases, setHistoricalPurchases] = useState(initial.historicalSupply?.grossPurchases.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) ?? "");
   const [supplyConfirmed, setSupplyConfirmed] = useState(initial.historicalSupply?.confirmed === true);
+  const [portalExcluded, setPortalExcluded] = useState(initial.historicalPortalExcluded === true);
   const inputs: Record<string, unknown> = {};
   const visibleGroups = groups.filter(([key]) => key !== "finance" || canEditFinance);
   for (const [key] of visibleGroups) {
@@ -31,6 +32,7 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
   }
   if (platforms.length) inputs.delivery = platforms.map(({ name, stars, reviews }) => ({ name, stars, reviews }));
   if (month === "2026-11" && historicalPurchases !== "") inputs.historicalSupply = { grossPurchases: Number(revenueEntryValue(historicalPurchases)), confirmed: supplyConfirmed };
+  if (month === "2026-11" && portalExcluded) inputs.historicalPortalExcluded = true;
   return <section className="border-t pt-5">
     <h2 className="text-lg font-semibold">Dönem Kriterleri</h2>
     <form action={action} onReset={event => event.preventDefault()} className="mt-4 space-y-5">
@@ -59,6 +61,7 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
           <label className="block max-w-md text-sm">Paraşüt&apos;ten Kasım alımı (KDV dahil, iadeler düşülmüş TL)<input type="text" inputMode="decimal" value={historicalPurchases} onChange={event => { const value = formatRevenueEntry(event.target.value); if (value !== null) { setHistoricalPurchases(value); setSupplyConfirmed(false); } }} className={inputClass} /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supplyConfirmed} onChange={event => setSupplyConfirmed(event.target.checked)} />Kasım alımını Paraşüt kayıtlarıyla doğruladım</label>
         </fieldset> : null}
+        {month === "2026-11" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={portalExcluded} onChange={event => setPortalExcluded(event.target.checked)} />Kasım’da portal denetimi yapılmadı; yalnız bu testte değerlendirme dışı bırak</label> : null}
         <HealthPhysicalFields documents={documents} optional />
         <Button type="submit">{pending ? "Kaydediliyor…" : "Kaydet"}</Button>
       </fieldset>
