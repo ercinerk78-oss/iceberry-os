@@ -27,6 +27,7 @@ type CandidateListProps = {
   tagOptions?: string[];
   availableLocations?: { id: string; name: string; city: string; district: string | null }[];
   initialQuery?: string;
+  initialTags?: string[];
   serverSearch?: boolean;
   totalScoreDistribution?: CandidateScoreDistribution;
   initialLeadId?: string;
@@ -49,6 +50,7 @@ export function CandidateList({
   tagOptions = [],
   availableLocations = [],
   initialQuery = "",
+  initialTags = [],
   serverSearch = false,
   totalScoreDistribution,
   initialLeadId,
@@ -62,21 +64,25 @@ export function CandidateList({
   const router = useRouter();
   const [refreshPending, startRefresh] = useTransition();
   const [query, setQuery] = useState(initialQuery);
+  const [selectedTags, setSelectedTags] = useState<string[]>(initialTags);
+  const tagKey = JSON.stringify(selectedTags);
+  const initialTagKey = JSON.stringify(initialTags);
   useEffect(() => {
-    if (!serverSearch || query.trim() === initialQuery.trim()) return;
+    if (!serverSearch || (query.trim() === initialQuery.trim() && tagKey === initialTagKey)) return;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       if (query.trim()) params.set("q", query.trim());
       else params.delete("q");
+      params.delete("tag");
+      for (const tag of JSON.parse(tagKey) as string[]) params.append("tag", tag);
       startRefresh(() => router.replace(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false }));
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [query, initialQuery, serverSearch, router]);
+  }, [query, initialQuery, serverSearch, router, tagKey, initialTagKey]);
   const [city, setCity] = useState(ALL);
   const [status, setStatus] = useState(initialStatus || ALL);
   const [followUp, setFollowUp] = useState(initialFollowUp || ALL);
   const [selectedConcepts, setSelectedConcepts] = useState<string[]>([]);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [temperature, setTemperature] = useState(ALL);
   const [sort, setSort] = useState("Puan öncelikli");
   const [open, setOpen] = useState(false);
@@ -173,7 +179,7 @@ export function CandidateList({
         (status === ALL || rowStatus === status) &&
         (followUp !== "overdue" || (!!nextFollowUpAt && new Date(nextFollowUpAt).getTime() < effectiveReferenceNow)) &&
         (!selectedConcepts.length || selectedConcepts.some((concept) => concepts.includes(concept) || primaryConcept === concept)) &&
-        (!selectedTags.length || selectedTags.some((tag) => rowTags.includes(tag))) &&
+        (serverSearch || !selectedTags.length || selectedTags.some((tag) => rowTags.includes(tag))) &&
         (temperature === ALL || rowTemperature === temperature)
       );
     });
@@ -208,7 +214,7 @@ export function CandidateList({
               <CardTitle>{view === "passive" ? "Pasif Franchise Adayları" : "Franchise Adayları"}</CardTitle>
               <p className="mt-1 text-sm text-[#65705f]">
                 {filtered.length} kayıt gösteriliyor. {view === "passive" ? `${passiveCount} pasif aday arşivde tutuluyor.` : `${activeCount} aktif franchise adayı yönetiliyor.`}
-                {serverSearch && !initialQuery && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama tüm adayları kapsar." : ""}
+                {serverSearch && !initialQuery && !initialTags.length && candidates.length < (view === "passive" ? passiveCount : activeCount) ? " İlk 250 kayıt puan önceliğiyle gösteriliyor; arama tüm adayları kapsar." : ""}
                 {serverSearch && refreshPending ? " Aranıyor…" : ""}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">

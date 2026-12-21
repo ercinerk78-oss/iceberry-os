@@ -19,6 +19,7 @@ type Params = {
   status?: string;
   followUp?: string;
   view?: string;
+  tag?: string | string[];
 };
 
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -27,6 +28,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   const q = params.q?.trim();
   const digits = phoneDigits(q);
   const view = params.view === "passive" ? "passive" : "active";
+  const selectedTags = (Array.isArray(params.tag) ? params.tag : [params.tag]).filter((tag): tag is string => !!tag?.trim());
   const searchWhere: Prisma.FranchiseCandidateWhereInput | undefined = q
     ? {
         OR: [
@@ -55,12 +57,15 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         ],
       }
     : undefined;
-  const candidateWhere: Prisma.FranchiseCandidateWhereInput =
+  const viewWhere: Prisma.FranchiseCandidateWhereInput =
     view === "passive"
       ? { AND: [{ archivedAt: { not: null } }, ...(searchWhere ? [searchWhere] : [])] }
       : activeCandidateWhere(searchWhere);
+  const candidateWhere: Prisma.FranchiseCandidateWhereInput = selectedTags.length
+    ? { AND: [viewWhere, { tags: { some: { tag: { OR: selectedTags.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })) } } } }] }
+    : viewWhere;
 
-  const [records, concepts, availableLocations, activeCount, passiveCount, scoreRecords] = await Promise.all([
+  const [records, concepts, availableLocations, activeCount, passiveCount, scoreRecords, tags] = await Promise.all([
     prisma.franchiseCandidate.findMany({
       where: candidateWhere,
       include: {
@@ -70,7 +75,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         tags: { include: { tag: true } },
       },
       orderBy: [{ qualificationScore: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
-      ...(q ? {} : { take: CANDIDATE_LIST_LIMIT }),
+      ...(q || selectedTags.length ? {} : { take: CANDIDATE_LIST_LIMIT }),
     }),
     prisma.concept.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     prisma.candidateLocation.findMany({
@@ -85,6 +90,11 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       where: view === "passive" ? { archivedAt: { not: null } } : activeCandidateWhere(),
       select: { qualificationScore: true },
     }),
+    prisma.candidateTag.findMany({
+      where: { candidates: { some: { candidate: view === "passive" ? { archivedAt: { not: null } } : activeCandidateWhere() } } },
+      select: { name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
 
   return (
@@ -92,9 +102,10 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
       <CandidateList
         candidates={records.map(toCandidate)}
         conceptOptions={concepts.map((concept) => concept.name)}
-        tagOptions={Array.from(new Set(records.flatMap((record) => record.tags.map(({ tag }) => tag.name)))).sort((a, b) => a.localeCompare(b, "tr"))}
+        tagOptions={tags.map((tag) => tag.name)}
         availableLocations={availableLocations}
         initialQuery={q ?? ""}
+        initialTags={selectedTags}
         serverSearch
         totalScoreDistribution={candidateScoreDistribution(scoreRecords)}
         initialStatus={params.status}
