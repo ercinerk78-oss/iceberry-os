@@ -21,6 +21,8 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
   const [state, action, pending] = useActionState(saveHealthDraftAction, { message: "", version });
   const [values, setValues] = useState<Record<string, Record<string, unknown>>>(() => Object.fromEntries(groups.map(([key]) => [key, Object.fromEntries(Object.entries(initial[key] ?? {}).map(([name, value]) => [name, key === "finance" && typeof value === "number" && name !== "maxOverdueDays" ? value.toLocaleString("tr-TR", { maximumFractionDigits: 3 }) : value]))])));
   const [platforms, setPlatforms] = useState(() => (initial.delivery ?? []).map((row, index) => ({ ...row, key: index })));
+  const [historicalPurchases, setHistoricalPurchases] = useState(initial.historicalSupply?.grossPurchases.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) ?? "");
+  const [supplyConfirmed, setSupplyConfirmed] = useState(initial.historicalSupply?.confirmed === true);
   const inputs: Record<string, unknown> = {};
   const visibleGroups = groups.filter(([key]) => key !== "finance" || canEditFinance);
   for (const [key] of visibleGroups) {
@@ -28,6 +30,7 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
     if (entries.some(([name]) => name !== "confirmed")) inputs[key] = Object.fromEntries(entries.map(([name, value]) => [name, name === "confirmed" ? value : Number(key === "finance" && name !== "maxOverdueDays" ? revenueEntryValue(String(value)) : value)]));
   }
   if (platforms.length) inputs.delivery = platforms.map(({ name, stars, reviews }) => ({ name, stars, reviews }));
+  if (month === "2026-11" && historicalPurchases !== "") inputs.historicalSupply = { grossPurchases: Number(revenueEntryValue(historicalPurchases)), confirmed: supplyConfirmed };
   return <section className="border-t pt-5">
     <h2 className="text-lg font-semibold">Dönem Kriterleri</h2>
     <form action={action} onReset={event => event.preventDefault()} className="mt-4 space-y-5">
@@ -51,6 +54,11 @@ export function HealthManualForm({ branchId, month, initial, version, locked, ca
           </div>)}
           <Button type="button" variant="outline" onClick={() => setPlatforms(old => [...old, { key: Date.now(), name: "", stars: 1, reviews: 1 }])}><Plus className="size-4" />Platform Ekle</Button>
         </fieldset>
+        {month === "2026-11" ? <fieldset className="space-y-3 border-t pt-5">
+          <legend className="mb-3 font-semibold">Kasım 2026 · Paraşüt Alımı</legend>
+          <label className="block max-w-md text-sm">Paraşüt&apos;ten Kasım alımı (KDV dahil, iadeler düşülmüş TL)<input type="text" inputMode="decimal" value={historicalPurchases} onChange={event => { const value = formatRevenueEntry(event.target.value); if (value !== null) { setHistoricalPurchases(value); setSupplyConfirmed(false); } }} className={inputClass} /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={supplyConfirmed} onChange={event => setSupplyConfirmed(event.target.checked)} />Kasım alımını Paraşüt kayıtlarıyla doğruladım</label>
+        </fieldset> : null}
         <HealthPhysicalFields documents={documents} optional />
         <Button type="submit">{pending ? "Kaydediliyor…" : "Kaydet"}</Button>
       </fieldset>

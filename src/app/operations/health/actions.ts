@@ -26,7 +26,7 @@ export async function saveHealthDraftAction(_state: { message: string; version: 
     const raw = String(form.get("inputs") ?? "");
     if (raw.length > 30_000) return { message: "Girilen veri çok uzun.", version };
     const parsed = manualHealthSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return { message: "Eksik veya geçersiz alan var. Vadesinde ödeme ≤ tahsilat ≤ vadesi gelen tutar olmalı; doğrulama kutularını da kontrol edin.", version };
+    if (!parsed.success) return { message: parsed.error.issues.some(issue => issue.path[0] === "historicalSupply") ? "Kasım alım tutarını ve Paraşüt kayıtlarıyla doğrulama kutusunu kontrol edin." : "Eksik veya geçersiz alan var. Vadesinde ödeme ≤ tahsilat ≤ vadesi gelen tutar olmalı; doğrulama kutularını da kontrol edin.", version };
     const canEditFinance = hasPermissionWithOverrides(user.role, "finance", user.permissions);
     if (parsed.data.finance && !canEditFinance) return { message: "Finansal yükümlülükleri değiştirme yetkiniz yok.", version };
     const physical = optionalPhysicalHealthInput(branchId, form);
@@ -42,7 +42,7 @@ export async function saveHealthDraftAction(_state: { message: string; version: 
     return { message: `${period.trial ? "Deneme kriterleri kaydedildi. Resmî dönem verilerinden ayrıdır." : "Değerlendirme kriterleri kaydedildi."}${physical ? " Fiziki denetim kaydı saklandı; mevcut onay durumu korundu." : ""}`, version: saved.updatedAt.toISOString() };
   } catch (error) {
     reportError("HEALTH_V4_DRAFT_SAVE_FAILED", error);
-    const message = error instanceof HealthAuditError || (error instanceof Error && /^(Bu değerlendirme kilitli|Kayıt başka bir işlemde|Gelecek ay|Geçerli bir değerlendirme)/.test(error.message)) ? error.message : "Hiçbir kriter kaydedilemedi. Girişler korunuyor; bağlantıyı ve veritabanı güncellemesini kontrol edin.";
+    const message = error instanceof HealthAuditError || (error instanceof Error && /^(Manuel merkez alımı|Bu değerlendirme kilitli|Kayıt başka bir işlemde|Gelecek ay|Geçerli bir değerlendirme)/.test(error.message)) ? error.message : "Hiçbir kriter kaydedilemedi. Girişler korunuyor; bağlantıyı ve veritabanı güncellemesini kontrol edin.";
     return { message, version };
   }
 }
