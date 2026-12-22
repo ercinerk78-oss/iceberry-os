@@ -81,7 +81,7 @@ test("portal quality 90 and timely completion 75 produces 87, without quality fa
   assert.equal(portalHealth(assignments.map(item => ({ ...item, dueAt: new Date("2026-12-05") })), asOf).score, null);
 });
 test("supply thresholds and test mode never affect health without verified data", () => {
-  for (const [coverage, score] of [[100, 100], [90, 85], [80, 65], [60, 35], [59.99, 0]]) assert.equal(supplyTestScore(coverage), score);
+  for (const [coverage, score] of [[110, 100], [100, 100], [99.99, 85], [90, 85], [89.99, 65], [80, 65], [79.99, 35], [65, 35], [64.99, 20], [60, 20], [45, 20], [44.99, 0], [0, 0]]) assert.equal(supplyTestScore(coverage), score);
   const input = { netRevenue: "3000000", netPurchases: "600000", expectedRatio: 25, activeDays: 90, sourceRecordIds: ["r", "s"], issues: [] };
   const result = supplyHealth(input);
   assert.equal(result.score, null); assert.equal(result.rawInputSnapshot.testScore, 65);

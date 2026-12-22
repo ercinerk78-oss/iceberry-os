@@ -143,7 +143,7 @@ export function royaltyHealth(records: RoyaltyHealthInput[], asOf: Date) {
 
 export function supplyTestScore(coverage: Prisma.Decimal.Value) {
   const value = new Prisma.Decimal(coverage);
-  return value.gte(100) ? 100 : value.gte(90) ? 85 : value.gte(80) ? 65 : value.gte(60) ? 35 : 0;
+  return value.gte(100) ? 100 : value.gte(90) ? 85 : value.gte(80) ? 65 : value.gte(65) ? 35 : value.gte(45) ? 20 : 0;
 }
 export function supplyForHistoricalTrial(result: HealthCriterionResult, historicalTrial: boolean): HealthCriterionResult {
   const score = result.rawInputSnapshot.testScore;

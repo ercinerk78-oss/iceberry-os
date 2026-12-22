@@ -10,12 +10,12 @@ function supply(purchases: number | null, issues: string[] = []) {
 test("only historical trial includes verified supply with its existing eight percent weight", () => {
   const shadow = supply(13500);
   const trial = supplyForHistoricalTrial(shadow, true);
-  assert.equal(trial.score, 0);
+  assert.equal(trial.score, 20);
   assert.equal(trial.dataStatus, "CALCULATED");
   assert.equal(shadow.score, null);
   assert.equal(supplyForHistoricalTrial(shadow, false), shadow);
   const results = healthCodes.map(code => code === "SUPPLY" ? trial : healthResult(code, "CALCULATED", "fixture", 100));
-  assert.equal(summarizeHealth(results).rawScore, 92);
+  assert.equal(summarizeHealth(results).rawScore, 93.6);
   assert.equal(summarizeHealth(results).coverage, 100);
   assert.equal(supplyForHistoricalTrial(supply(27000), true).score, 100);
 });
