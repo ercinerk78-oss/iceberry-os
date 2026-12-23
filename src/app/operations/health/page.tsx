@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HealthRanking } from "@/components/operations/health-ranking";
 import { reportError } from "@/lib/error-reporting";
 import { HealthManualForm } from "@/components/operations/health-v4-manual-form";
 import { HealthPhysicalForm } from "@/components/operations/health-v4-physical-form";
@@ -37,6 +38,10 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   const month = params.month ?? (currentYear < 2027 ? "2026-11" : `${currentYear}-${String(currentMonth % 2 ? currentMonth : currentMonth - 1).padStart(2, "0")}`);
   const branches = (await prisma.branch.findMany({ where: evaluationBranchWhere({ archivedAt: null, ...(scope ? { id: { in: scope } } : {}) }), select: { id: true, branchName: true }, orderBy: { branchName: "asc" } })).filter(branch => !isEvaluationExcludedHotel(branch));
   const branchId = params.branchId ?? branches[0]?.id;
+  const rankingSnapshots = branches.length ? await prisma.branchHealthScoreSnapshot.findMany({
+    where: { branchId: { in: branches.map(branch => branch.id) }, evaluationMonth: { not: null }, status: { in: ["TEST_DRAFT", "DRAFT", "APPROVED", "LOCKED", "FINALIZED"] } },
+    select: { branchId: true, evaluationMonth: true, score: true, coverage: true, status: true, revision: true, updatedAt: true },
+  }) : [];
   const ratio = null;
   let error: string | null = branchId && !branches.some(branch => branch.id === branchId) ? "Seçilen şubeye erişiminiz yok." : null;
   let preview: Awaited<ReturnType<BranchHealthScoreService["monthlyDraftPreview"]>> | null = null;
@@ -50,6 +55,7 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   return <AppShell activeHref="/operations" eyebrow="Şube yönetimi · Test modu" title="Şube Sağlık Puanı 4.0">
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><p className="text-sm text-amber-900">Test modu: mevcut puanlar, sıralamalar ve görevler değişmez. Tedarik cezası kapalı.</p><Button asChild variant="outline"><Link href="/operations">Operasyona Dön</Link></Button></div>
+      <HealthRanking branches={branches} snapshots={rankingSnapshots.map(row => ({ ...row, evaluationMonth: row.evaluationMonth!, score: row.score?.toNumber() ?? null, coverage: row.coverage?.toNumber() ?? null, updatedAt: row.updatedAt.toISOString() }))} defaultYear={Number(month.slice(0, 4)) || currentYear} />
       <form className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 text-sm">Şube<select name="branchId" defaultValue={branchId} className="mt-1 block h-10 w-full max-w-md rounded-lg border bg-white px-3">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.branchName}</option>)}</select></label>
         <label className="text-sm">Değerlendirme dönemi<select name="month" defaultValue={month} className="mt-1 block h-10 rounded-lg border px-3"><option value="2026-11">Kasım 2026 · Aylık deneme</option>{Array.from({ length: Math.max(1, currentYear - 2027 + 2) }, (_, index) => 2027 + index).flatMap(year => ["Ocak–Şubat", "Mart–Nisan", "Mayıs–Haziran", "Temmuz–Ağustos", "Eylül–Ekim", "Kasım–Aralık"].map((label, index) => <option key={`${year}-${index}`} value={`${year}-${String(index * 2 + 1).padStart(2, "0")}`}>{label} {year}</option>))}</select></label>
