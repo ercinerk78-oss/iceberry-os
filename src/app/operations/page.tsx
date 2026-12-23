@@ -22,11 +22,14 @@ import {
   percentTR,
 } from "@/lib/operations/labels";
 import { prisma } from "@/lib/prisma";
+import { rankMainHealth } from "@/lib/operations/main-health-ranking";
 
 export const dynamic = "force-dynamic";
 
 type Params = {
   view?: string;
+  healthSort?: string;
+  healthYear?: string;
 };
 
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -73,7 +76,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     }),
     prisma.auditFinding.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["CLOSED", "VERIFIED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { createdAt: "desc" }, take: 15 }),
     prisma.correctiveAction.findMany({ where: { branch: scopedBranchWhere, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } }, include: { branch: { select: { branchName: true } } }, orderBy: { dueAt: "asc" }, take: 15 }),
-    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: evaluationBranchWhere(scopedBranchWhere), evaluationMonth: null }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" }, take: 300 }),
+    prisma.branchHealthScoreSnapshot.findMany({ where: { branch: evaluationBranchWhere(scopedBranchWhere), evaluationMonth: null }, include: { branch: { select: { id: true, branchName: true, city: true } } }, orderBy: { calculatedAt: "desc" } }),
     prisma.correctiveAction.count({ where: { branch: scopedBranchWhere, dueAt: { lt: now }, status: { notIn: ["COMPLETED", "CANCELLED", "APPROVED"] } } }),
   ]);
   const publishedTemplates = templates.filter((template) => template.status === "PUBLISHED");
@@ -84,12 +87,10 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   const canManage = canManageOperations(user.role);
   const scoredBranches = branches.filter((branch) => branch.healthScore != null);
   const averageHealth = scoredBranches.length ? Math.round(scoredBranches.reduce((sum, branch) => sum + Number(branch.healthScore), 0) / scoredBranches.length) : 0;
-  const seenHealthScoreBranches = new Set<string>();
-  const latestHealthScores = healthScores.filter((score) => {
-    if (seenHealthScoreBranches.has(score.branchId)) return false;
-    seenHealthScoreBranches.add(score.branchId);
-    return true;
-  });
+  const healthYear = params.healthYear && /^20\d{2}$/.test(params.healthYear) ? Number(params.healthYear) : Number(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric" }).format(now));
+  const healthSort = params.healthSort === "annual" ? "annual" : "latest";
+  const healthYears = [...new Set([healthYear, ...healthScores.map(row => Number(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul", year: "numeric" }).format(row.calculatedAt)))])].sort((a, b) => b - a);
+  const latestHealthScores = rankMainHealth(healthScores, healthYear, healthSort);
   const openQuestions = activeAudits.flatMap((audit) => {
     const answers = new Map(audit.answers.map((answer) => [answer.questionId, answer]));
     return audit.template.sections.flatMap((section) => section.questions.filter((question) => {
@@ -136,6 +137,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
             scores={latestHealthScores.filter(score => !isEvaluationExcludedHotel(score.branch))}
             canManage={canManage}
             fallbackBranchId={branches.find(branch => !isEvaluationExcludedHotel(branch))?.id}
+            year={healthYear} years={healthYears} sort={healthSort}
           />
         ) : canManage ? (
           <>
@@ -245,6 +247,7 @@ function HealthScoresSection({
   scores,
   canManage,
   fallbackBranchId,
+  year, years, sort,
 }: {
   scores: {
     id: string;
@@ -259,16 +262,25 @@ function HealthScoresSection({
     negativeFactors: string | null;
     positiveFactors: string | null;
     calculatedAt: Date;
+    annualScore: number | null;
+    annualPeriodCount: number;
     branch: { id: string; branchName: string; city: string | null };
   }[];
   canManage: boolean;
   fallbackBranchId?: string;
+  year: number; years: number[]; sort: "latest" | "annual";
 }) {
   return (
     <section>
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle>Şube Sağlık Puanları</CardTitle>
+          <form className="mt-3 flex flex-wrap items-end gap-3">
+            <input type="hidden" name="view" value="health" />
+            <label className="text-sm">Yıl<select name="healthYear" defaultValue={year} className="mt-1 block h-10 rounded-md border bg-white px-3">{years.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label className="text-sm">Sıralama<select name="healthSort" defaultValue={sort} className="mt-1 block h-10 max-w-full rounded-md border bg-white px-3"><option value="latest">Son değerlendirme puanı</option><option value="annual">Yıllık ortalama sağlık puanı</option></select></label>
+            <Button type="submit" variant="outline">Sırala</Button>
+          </form>
         </CardHeader>
         <CardContent className="space-y-3">
           {scores.map((score) => (
@@ -278,7 +290,7 @@ function HealthScoresSection({
                   <p className="font-medium">{score.branch.branchName}</p>
                   <p className="text-xs text-[#65705f]">{score.branch.city} · {dateTR(score.calculatedAt)}</p>
                 </div>
-                <strong>{percentTR(Number(score.score))}</strong>
+                <div className="text-right"><strong>{score.score == null ? "Veri yok" : percentTR(Number(score.score))}</strong><p className="mt-1 text-xs text-[#65705f]">{year} ortalaması: {score.annualScore == null ? "Veri yok" : `${score.annualScore.toLocaleString("tr-TR")} / 100`} · {score.annualPeriodCount} ay</p></div>
               </div>
               <p className="mt-2 text-xs text-[#65705f]">{score.negativeFactors || score.positiveFactors || "Açıklanabilir sağlık puanı hesaplandı."}</p>
               <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-3">
