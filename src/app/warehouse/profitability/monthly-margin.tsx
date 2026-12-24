@@ -5,7 +5,7 @@ import { ProductMarginTable } from "@/components/warehouse/product-margin-table"
 import { calculateStockMargins, marginRowsSchema, marginTotals, filterMarginRows, type MarginBasis } from "@/lib/product-margin";
 import { money } from "@/lib/warehouse";
 
-export async function MonthlyMargin({ from, to, snapshotId, basis, includeVat, warehouseId, query }: { from: string; to: string; snapshotId?: string; basis: MarginBasis; includeVat: boolean; warehouseId: string; query: string }) {
+export async function MonthlyMargin({ from, to, snapshotId, basis, includeVat, warehouseId, query, basePath }: { from: string; to: string; snapshotId?: string; basis: MarginBasis; includeVat: boolean; warehouseId: string; query: string; basePath: string }) {
   if (from > to) return <p role="alert" className="text-red-700">İlk ay son aydan sonra olamaz.</p>;
   const snapshots = await prisma.productMarginSnapshot.findMany({ where: { month: { gte: from, lte: to } }, select: { id: true, month: true, capturedAt: true }, orderBy: [{ capturedAt: "desc" }, { id: "desc" }] });
   const latest = [...new Map([...snapshots].reverse().map(row => [row.month, row])).values()].sort((a, b) => b.month.localeCompare(a.month));
@@ -13,7 +13,7 @@ export async function MonthlyMargin({ from, to, snapshotId, basis, includeVat, w
   const selectedId = snapshots.some(row => row.id === snapshotId) ? snapshotId : latest[0]?.id;
   const selected = selectedId ? await prisma.productMarginSnapshot.findUnique({ where: { id: selectedId } }) : null;
   const fields = { tab: "monthly", basis, tax: includeVat ? "included" : "excluded", warehouse: warehouseId, from, to, q: query };
-  const href = (id: string) => `/warehouse/profitability?${new URLSearchParams({ ...fields, snapshot: id })}`;
+  const href = (id: string) => `${basePath}?${new URLSearchParams({ ...fields, snapshot: id })}`;
   const stamp = (date: Date) => date.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" });
   return <section className="space-y-5">
     <p className="text-sm text-muted-foreground">Aylık özet her ayın son saklanan kaydını kullanır; kesin kayıt zamanı gösterilir. Kaydı olmayan aylar hesaplanmaz. Ay sonu değerlendirmesi için ay sonunda stok kaydı saklanmalıdır.</p>

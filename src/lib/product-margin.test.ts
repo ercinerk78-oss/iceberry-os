@@ -68,3 +68,16 @@ test("only stock managers can capture, no past month can be submitted, and SKU i
   assert.doesNotMatch(service, /productMarginSnapshot\.(update|delete|upsert)/);
   assert.doesNotMatch(readFileSync("src/components/warehouse/product-margin-table.tsx", "utf8"), /SKU|sku/);
 });
+
+test("both menu entries share one analysis and keep context-aware links without bypassing permissions", () => {
+  const purchase = readFileSync("src/app/procurement/product-margins/page.tsx", "utf8");
+  const warehouse = readFileSync("src/app/warehouse/product-margins/page.tsx", "utf8");
+  assert.match(purchase, /permission="procurement"/);
+  assert.match(warehouse, /permission="warehouse"/);
+  assert.match(purchase, /ProductMarginPage/);
+  assert.match(warehouse, /ProductMarginPage/);
+  const shared = readFileSync("src/app/warehouse/profitability/margin-page.tsx", "utf8");
+  assert.match(shared, /requirePermission\(permission\)/);
+  assert.match(shared, /activeHref=\{basePath\}/);
+  assert.match(readFileSync("src/app/warehouse/profitability/page.tsx", "utf8"), /defaultTab="sales"/);
+});

@@ -39,15 +39,29 @@ test("warehouse logistics follows the requested operational menu order", () => {
   assert.deepEqual(group?.children.map((item) => item.id), [
     "orders", "orderAdmin", "warehousePurchaseRequests", "goodsReceipts",
     "machines", "counts", "stock", "stockCountComparison", "warehouseOrders",
-    "shipments", "barcodes", "lots", "productMappings", "movements", "compliance", "profitability",
+    "shipments", "barcodes", "lots", "productMappings", "movements", "compliance", "profitability", "warehouseProductMargins",
   ]);
 });
 
 test("procurement follows the requested purchasing menu order", () => {
   const group = navigationGroups.find(group => group.id === "procurement");
   assert.deepEqual(group?.children.map(item => item.id), [
-    "procurementOrderAdmin", "purchaseRequests", "purchaseOrders", "purchaseSuppliers", "procurement", "purchaseReports",
+    "procurementOrderAdmin", "purchaseRequests", "purchaseOrders", "purchaseSuppliers", "procurement", "purchaseReports", "procurementProductMargins",
   ]);
+});
+
+test("product margin analysis appears below purchasing reports and warehouse profitability", () => {
+  const purchasing = navigationGroups.find(group => group.id === "procurement")!.children;
+  const warehouse = navigationGroups.find(group => group.id === "warehouseLogistics")!.children;
+  const purchaseIndex = purchasing.findIndex(item => item.id === "purchaseReports");
+  const warehouseIndex = warehouse.findIndex(item => item.id === "profitability");
+  assert.equal(purchasing[purchaseIndex + 1].id, "procurementProductMargins");
+  assert.equal(warehouse[warehouseIndex + 1].id, "warehouseProductMargins");
+  assert.equal(purchasing[purchaseIndex + 1].permission, "procurement");
+  assert.equal(warehouse[warehouseIndex + 1].permission, "warehouse");
+  const onlyPurchasing = visibleNavigationForRole("GENERAL_MANAGER", ["procurement"]);
+  assert.equal(onlyPurchasing.groups.flatMap(group => group.children).some(item => item.id === "procurementProductMargins"), true);
+  assert.equal(onlyPurchasing.groups.flatMap(group => group.children).some(item => item.id === "warehouseProductMargins"), false);
 });
 
 test("academy follows warehouse logistics and precedes documents", () => {

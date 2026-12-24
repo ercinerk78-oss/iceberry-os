@@ -100,6 +100,7 @@ export const navigationGroups: NavigationGroup[] = [
       item("purchaseSuppliers", "navigation.purchaseSuppliers", "/procurement/suppliers", "Store"),
       item("procurement", "navigation.procurement", "/procurement", "ShoppingCart"),
       item("purchaseReports", "navigation.purchaseReports", "/procurement/reports", "LineChart"),
+      item("procurementProductMargins", "navigation.productMargins", "/procurement/product-margins", "LineChart"),
     ],
   },
   {
@@ -123,6 +124,7 @@ export const navigationGroups: NavigationGroup[] = [
       item("movements", "navigation.movements", "/warehouse/movements", "LineChart"),
       item("compliance", "navigation.compliance", "/warehouse/compliance", "Bell"),
       item("profitability", "navigation.profitability", "/warehouse/profitability", "LineChart"),
+      item("warehouseProductMargins", "navigation.productMargins", "/warehouse/product-margins", "LineChart"),
     ],
   },
   {
