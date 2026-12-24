@@ -43,6 +43,13 @@ test("warehouse logistics follows the requested operational menu order", () => {
   ]);
 });
 
+test("procurement follows the requested purchasing menu order", () => {
+  const group = navigationGroups.find(group => group.id === "procurement");
+  assert.deepEqual(group?.children.map(item => item.id), [
+    "procurementOrderAdmin", "purchaseRequests", "purchaseOrders", "purchaseSuppliers", "procurement", "purchaseReports",
+  ]);
+});
+
 test("academy follows warehouse logistics and precedes documents", () => {
   const groups = navigationGroups.map((group) => group.id);
   const academyIndex = groups.indexOf("academy");
