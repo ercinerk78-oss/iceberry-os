@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { purchaseRequestStock } from "@/lib/purchase-request-stock";
 import type { RecentPurchaseRequest } from "@/lib/recent-purchase-requests";
+import { procurementLabel, PURCHASE_ORDER_STATUSES, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
 
 type Option = { id: string; name: string };
 type ProductOption = { id: string; name: string; sku: string; unit: string; purchasePrice: number; vatRate: number; stocks: { warehouseId: string; quantity: number }[]; supplierProducts: { unitPrice: number | null; lastQuotedAt: string | null; isPreferred: boolean }[] };
@@ -193,14 +194,14 @@ export function PurchaseRequestForm({
                   </Button>
                 </div>
                 {previousRequests.length > 0 ? <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 lg:col-span-full">
-                  <p className="flex items-start gap-2 font-semibold"><TriangleAlert className="mt-0.5 size-4 shrink-0" />Bu ürün için son 3 gün içinde {previousRequests.length} talep kalemi oluşturulmuş.</p>
-                  <ul className="mt-2 space-y-1">{previousRequests.slice(0, 3).map((item, index) => <li key={`${item.requestNumber}-${index}`}>{item.requestNumber} · {new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))} · {item.warehouseName} · {item.quantity.toLocaleString("tr-TR", { maximumFractionDigits: 9 })} {item.unit}</li>)}</ul>
+                  <p className="flex items-start gap-2 font-semibold"><TriangleAlert className="mt-0.5 size-4 shrink-0" />Bu ürün için son 10 gün içinde {previousRequests.length} talep veya sipariş kaydı var.</p>
+                  <ul className="mt-2 max-h-52 space-y-2 overflow-y-auto">{previousRequests.map((item, index) => <li key={`${item.kind}-${item.id}-${index}`}>{item.href ? <Link target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2" href={item.href}>{item.requestNumber}</Link> : <span className="font-semibold">{item.requestNumber}</span>} · {new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" }).format(new Date(item.createdAt))} · {item.warehouseName} · {item.quantity.toLocaleString("tr-TR", { maximumFractionDigits: 9 })} {item.unit} · {procurementLabel(item.kind === "ORDER" ? PURCHASE_ORDER_STATUSES : PURCHASE_REQUEST_STATUSES, item.status)}</li>)}</ul>
                   <p className="mt-2">Bilgilendirme amaçlıdır. Yeni talep oluşturmaya devam edebilirsiniz.</p>
                 </div> : null}
               </div>
             );
           })}
-          {recent.selection === selection && recent.failed ? <p role="status" className="text-sm text-amber-800">Son 3 günlük talep geçmişi kontrol edilemedi. Bu durum yeni talep oluşturmanıza engel değildir.</p> : null}
+          {recent.selection === selection && recent.failed ? <p role="status" className="text-sm text-amber-800">Son 10 günlük talep ve sipariş geçmişi kontrol edilemedi. Bu durum yeni talep oluşturmanıza engel değildir.</p> : null}
           {state.message ? (
             <p className={`rounded-lg p-3 text-sm ${state.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
               {state.message}

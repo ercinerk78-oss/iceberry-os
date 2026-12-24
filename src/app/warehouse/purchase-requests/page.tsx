@@ -9,11 +9,20 @@ import { PurchaseRequestCancelForm } from "@/components/procurement/purchase-req
 import { canCancelPurchaseRequest } from "@/lib/purchase-request-cancellation";
 import { procurementDate, procurementLabel, PURCHASE_PRIORITIES, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-export default async function WarehousePurchaseRequestsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const cancelled = (await searchParams).view === "cancelled";
+export default async function WarehousePurchaseRequestsPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; page?: string }> }) {
+  const params = await searchParams;
+  const cancelled = params.view === "cancelled";
+  const page = Math.min(1000000, Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1));
+  const where: Prisma.PurchaseRequestWhereInput = { status: cancelled ? "CANCELLED" : { not: "CANCELLED" }, OR: params.q ? [
+    { requestNumber: { contains: params.q, mode: "insensitive" } }, { title: { contains: params.q, mode: "insensitive" } },
+    { items: { some: { OR: [{ productName: { contains: params.q, mode: "insensitive" } }, { sku: { contains: params.q, mode: "insensitive" } }] } } },
+  ] : undefined };
+  const total = await prisma.purchaseRequest.count({ where });
+  const pageHref = (value: number) => `/warehouse/purchase-requests?${new URLSearchParams({ q: params.q ?? "", view: params.view ?? "", page: String(value) })}`;
   const [warehouses, suppliers, products, requests] = await Promise.all([
     prisma.warehouse.findMany({ where: { archivedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.supplier.findMany({ where: { archivedAt: null, status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -36,15 +45,15 @@ export default async function WarehousePurchaseRequestsPage({ searchParams }: { 
       orderBy: { name: "asc" },
     }),
     prisma.purchaseRequest.findMany({
-      where: { status: cancelled ? "CANCELLED" : { not: "CANCELLED" } },
+      where,
       include: {
         warehouse: { select: { name: true } },
         supplier: { select: { name: true } },
         items: { select: { id: true, requestedQuantity: true } },
         purchaseOrder: { select: { orderNumber: true, id: true } },
       },
-      orderBy: { createdAt: "desc" },
-      take: 80,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50, skip: (page - 1) * 50,
     }),
   ]);
 
@@ -67,9 +76,10 @@ export default async function WarehousePurchaseRequestsPage({ searchParams }: { 
 
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">{cancelled ? "Kaldırılan Talepler" : "Son Talepler"}</h2>
+            <h2 className="text-lg font-semibold">{cancelled ? "Kaldırılan Talepler" : "Talep Geçmişi"}</h2>
             <Button asChild variant="outline" size="sm"><Link href={cancelled ? "/warehouse/purchase-requests" : "/warehouse/purchase-requests?view=cancelled"}>{cancelled ? "Son Taleplere Dön" : "Kaldırılan Talepler"}</Link></Button>
           </div>
+          <form className="flex flex-wrap gap-2"><input type="hidden" name="view" value={params.view ?? ""} /><input name="q" aria-label="Talep geçmişinde ara" defaultValue={params.q} placeholder="Ürün adı, SKU veya talep numarası ara" className="h-10 w-full max-w-md rounded-md border px-3" /><Button type="submit" variant="outline">Ara</Button></form>
           {requests.map((request) => (
             <Card key={request.id} className={purchaseRequestDraftWarning(request.status, request.createdAt) ? "border-red-300 bg-red-50 shadow-none" : "shadow-none"}>
               <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
@@ -89,12 +99,14 @@ export default async function WarehousePurchaseRequestsPage({ searchParams }: { 
                   </p>
                 </div>
                 <p className="text-sm text-[#65705f]">{procurementDate(request.createdAt)}</p>
+                <Button asChild variant="outline"><Link href={`/warehouse/purchase-requests/${request.id}`}>İncele</Link></Button>
                 {["DRAFT", "SUBMITTED"].includes(request.status) && !request.purchaseOrder ? <Button asChild variant="outline"><Link href={`/warehouse/purchase-requests/${request.id}`}>{request.status === "DRAFT" ? "Düzenle / Onaya Gönder" : "Düzenle"}</Link></Button> : null}
                 {canCancelPurchaseRequest(request.status, Boolean(request.purchaseOrder)) ? <PurchaseRequestCancelForm requestId={request.id} requestNumber={request.requestNumber} /> : null}
               </CardContent>
             </Card>
           ))}
           {!requests.length ? <p className="rounded-lg border border-dashed p-10 text-center text-sm text-[#65705f]">{cancelled ? "Kaldırılan talep yok." : "Henüz satın alma talebi yok."}</p> : null}
+          <nav aria-label="Talep geçmişi sayfaları" className="flex flex-wrap items-center justify-between gap-3 text-sm"><span>{total} talep · Sayfa {page} / {Math.max(1, Math.ceil(total / 50))}</span><div className="flex gap-2">{page > 1 ? <Button asChild variant="outline"><Link href={pageHref(page - 1)}>Önceki</Link></Button> : null}{page * 50 < total ? <Button asChild variant="outline"><Link href={pageHref(page + 1)}>Sonraki</Link></Button> : null}</div></nav>
         </section>
       </div>
     </AppShell>

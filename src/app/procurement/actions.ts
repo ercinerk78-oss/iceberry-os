@@ -24,7 +24,7 @@ import {
   changePurchaseOrderLine,
 } from "@/lib/procurement-service";
 import { prisma } from "@/lib/prisma";
-import { recentPurchaseRequestWhere, type RecentPurchaseRequest } from "@/lib/recent-purchase-requests";
+import { recentPurchaseRequestWhere, recentPurchaseOrderWhere, mergeRecentPurchases, type RecentPurchaseRequest } from "@/lib/recent-purchase-requests";
 import { assertPurchaseRequestReopenable } from "@/lib/purchase-request-drafts";
 import { cancelPurchaseRequestInTx } from "@/lib/purchase-request-cancellation";
 
@@ -48,15 +48,24 @@ export async function updatePurchaseUnitPriceAction(_: ProcurementActionState, f
 }
 
 export async function getRecentPurchaseRequests(raw: unknown, excludeId?: string): Promise<RecentPurchaseRequest[]> {
-  await requireAnyPermission(["warehouse", "procurement"]);
+  const user = await requireAnyPermission(["warehouse", "procurement"]);
   const productIds = z.array(z.string().min(1).max(200)).max(200).parse(raw);
   if (!productIds.length) return [];
+  const excluded = excludeId ? z.string().min(1).max(200).parse(excludeId) : undefined;
+  const now = new Date();
   const items = await prisma.purchaseRequestItem.findMany({
-    where: { ...recentPurchaseRequestWhere(productIds), ...(excludeId ? { purchaseRequestId: { not: z.string().min(1).max(200).parse(excludeId) } } : {}) },
-    select: { productId: true, requestedQuantity: true, unit: true, purchaseRequest: { select: { requestNumber: true, createdAt: true, warehouse: { select: { name: true } } } } },
+    where: { ...recentPurchaseRequestWhere(productIds, now), ...(excluded ? { purchaseRequestId: { not: excluded } } : {}) },
+    select: { productId: true, requestedQuantity: true, unit: true, purchaseRequest: { select: { id: true, status: true, requestNumber: true, createdAt: true, purchaseOrder: { select: { status: true } }, warehouse: { select: { name: true } } } } },
     orderBy: { purchaseRequest: { createdAt: "desc" } },
   });
-  return items.map(item => ({ productId: item.productId, quantity: item.requestedQuantity, unit: item.unit, requestNumber: item.purchaseRequest.requestNumber, createdAt: item.purchaseRequest.createdAt.toISOString(), warehouseName: item.purchaseRequest.warehouse.name }));
+  const orders = await prisma.purchaseOrderItem.findMany({
+    where: { ...recentPurchaseOrderWhere(productIds, now), ...(excluded ? { OR: [{ purchaseOrder: { sourceRequestId: null } }, { purchaseOrder: { sourceRequestId: { not: excluded } } }] } : {}) },
+    select: { productId: true, orderedQuantity: true, unit: true, purchaseOrder: { select: { id: true, orderNumber: true, status: true, sourceRequestId: true, createdAt: true, warehouse: { select: { name: true } } } } },
+    orderBy: { purchaseOrder: { createdAt: "desc" } },
+  });
+  const canReadOrders = hasPermissionWithOverrides(user.role, "procurement", user.permissions);
+  return mergeRecentPurchases(items.filter(item => item.purchaseRequest.purchaseOrder?.status !== "CANCELLED").map(item => ({ id: item.purchaseRequest.id, kind: "REQUEST", href: `/warehouse/purchase-requests/${item.purchaseRequest.id}`, status: item.purchaseRequest.status, productId: item.productId, quantity: item.requestedQuantity, unit: item.unit, requestNumber: item.purchaseRequest.requestNumber, createdAt: item.purchaseRequest.createdAt.toISOString(), warehouseName: item.purchaseRequest.warehouse.name })),
+    orders.map(item => ({ id: item.purchaseOrder.id, kind: "ORDER", href: canReadOrders ? `/procurement/orders/${item.purchaseOrder.id}` : item.purchaseOrder.sourceRequestId ? `/warehouse/purchase-requests/${item.purchaseOrder.sourceRequestId}` : undefined, status: item.purchaseOrder.status, sourceRequestId: item.purchaseOrder.sourceRequestId, productId: item.productId, quantity: item.orderedQuantity, unit: item.unit, requestNumber: item.purchaseOrder.orderNumber, createdAt: item.purchaseOrder.createdAt.toISOString(), warehouseName: item.purchaseOrder.warehouse.name })));
 }
 
 const refreshPaths = [
