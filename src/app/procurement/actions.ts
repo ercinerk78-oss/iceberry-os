@@ -1,6 +1,9 @@
 "use server";
 
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
+import { updatePurchaseUnitPriceInTx } from "@/lib/purchase-unit-price";
+import { parseProductPrice } from "@/lib/product-pricing";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -26,6 +29,23 @@ import { assertPurchaseRequestReopenable } from "@/lib/purchase-request-drafts";
 import { cancelPurchaseRequestInTx } from "@/lib/purchase-request-cancellation";
 
 export type ProcurementActionState = { ok: boolean; message: string; requestId?: string; updatedAt?: string; submitted?: boolean };
+
+export async function updatePurchaseUnitPriceAction(_: ProcurementActionState, formData: FormData): Promise<ProcurementActionState> {
+  try {
+    const user = await requirePermission("procurement");
+    const orderId = await prisma.$transaction(tx => updatePurchaseUnitPriceInTx(tx, {
+      itemId: String(formData.get("itemId") || ""), unitPrice: parseProductPrice(String(formData.get("unitPrice") || "")),
+      version: String(formData.get("version") || ""), productVersion: String(formData.get("productVersion") || ""),
+    }, user.id), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
+    refresh();
+    revalidatePath(`/procurement/orders/${orderId}`);
+    revalidatePath("/warehouse/stock");
+    revalidatePath("/warehouse/profitability");
+    return { ok: true, message: "Birim fiyat ve ürün alış fiyatı güncellendi." };
+  } catch (error) {
+    return { ok: false, message: error instanceof z.ZodError ? "Geçerli bir fiyat girin; sayfayı yenileyip tekrar deneyin." : error instanceof Error && !/prisma|database|transaction/i.test(error.message) ? error.message : "Fiyat güncellenemedi. Sayfayı yenileyip tekrar deneyin." };
+  }
+}
 
 export async function getRecentPurchaseRequests(raw: unknown, excludeId?: string): Promise<RecentPurchaseRequest[]> {
   await requireAnyPermission(["warehouse", "procurement"]);

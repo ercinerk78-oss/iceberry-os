@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { requirePermission } from "@/lib/auth";
+import { PurchaseUnitPriceForm } from "@/components/procurement/purchase-unit-price-form";
 import { completedDeliveryLabel } from "@/lib/purchase-delivery-status";
 
 import { purchaseOrderCommand, updatePurchaseOrderDetailsAction } from "@/app/procurement/actions";
@@ -15,6 +17,7 @@ import { PurchaseLineChangeForm } from "@/components/procurement/purchase-line-c
 export const dynamic = "force-dynamic";
 
 export default async function PurchaseOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermission("procurement");
   const { id } = await params;
   const order = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -22,7 +25,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
       supplier: true,
       warehouse: { select: { name: true } },
       sourceRequest: { select: { requestNumber: true, title: true } },
-      items: { orderBy: { createdAt: "asc" } },
+      items: { include: { product: { select: { updatedAt: true } } }, orderBy: { createdAt: "asc" } },
       approvals: { orderBy: { actedAt: "desc" } },
       goodsReceipts: { include: { items: { select: { id: true } } }, orderBy: { createdAt: "desc" } },
       externalInvoices: { orderBy: { createdAt: "desc" } },
@@ -91,6 +94,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
                       <td className="px-3 py-3">%{item.discountRate.toString()}</td>
                       <td className="px-3 py-3">{procurementMoney(item.lineTotal, order.currency)}</td>
                       <td className="px-3 py-3">
+                        {order.status !== "CANCELLED" && !order.externalInvoices.length ? <details className="mb-2"><summary className="cursor-pointer text-xs font-semibold text-[#497b2f]">Birim Fiyat Düzenle</summary><PurchaseUnitPriceForm key={item.updatedAt.toISOString()} itemId={item.id} unitPrice={item.unitPrice.toString()} version={item.updatedAt.toISOString()} productVersion={item.product.updatedAt.toISOString()} /></details> : null}
                         {!canChangeItems ? (
                           <span className="text-xs text-[#65705f]">Kapalı</span>
                         ) : (
