@@ -2,6 +2,17 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model ProductMarginSnapshot {
+  id            String   @id @default(cuid())
+  month         String   @db.VarChar(7)
+  capturedAt    DateTime @default(now())
+  createdById   String
+  rows          Json
+  schemaVersion Int      @default(1)
+
+  @@index([month, capturedAt])
+}
+
 model MarketingPlanEntry {
   id              String   @id @default(cuid())
   year            Int

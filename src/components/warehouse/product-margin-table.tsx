@@ -1,0 +1,14 @@
+import { calculateStockMargins, marginTotals, type MarginBasis, type MarginStockRow } from "@/lib/product-margin";
+import { money } from "@/lib/warehouse";
+
+const amount = (value: number | null, currency: string) => value == null ? "Veri eksik" : money(value, currency);
+const percent = (value: number | null) => value == null ? "Hesaplanamıyor" : `%${value.toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+export function ProductMarginTable({ rows, basis, includeVat }: { rows: MarginStockRow[]; basis: MarginBasis; includeVat: boolean }) {
+  const calculated = calculateStockMargins(rows, basis, includeVat);
+  const totals = marginTotals(calculated);
+  return <section className="min-w-0 space-y-4">
+    <div className="space-y-3">{totals.map(total => <div key={total.currency} className="grid gap-3 border-y py-4 sm:grid-cols-2 xl:grid-cols-4"><div><p className="text-sm text-muted-foreground">Alıştan Stok Değeri · {total.currency}</p><p className="text-lg font-semibold">{amount(total.costValue, total.currency)}</p></div><div><p className="text-sm text-muted-foreground">Satıştan Stok Değeri · {total.currency}</p><p className="text-lg font-semibold">{amount(total.saleValue, total.currency)}</p></div><div><p className="text-sm text-muted-foreground">Toplam Kâr Marjı · KDV hariç</p><p className="text-lg font-semibold">{percent(total.margin)}</p></div><div><p className="text-sm text-muted-foreground">Ürün / Eksik Veri</p><p className="text-lg font-semibold">{total.productCount} / {total.incomplete}</p></div></div>)}</div>
+    <div className="overflow-x-auto"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="border-b bg-muted/40"><tr>{["Ürün", "Depo", "Fiziksel Stok", "Alış Birim Fiyatı", "Satış Birim Fiyatı", "Alıştan Stok Değeri", "Satıştan Stok Değeri", "Kâr Marjı (KDV Hariç)", "Veri Durumu"].map(label => <th key={label} className="p-3 font-semibold">{label}</th>)}</tr></thead><tbody>{calculated.map(row => <tr key={`${row.warehouseId}:${row.productId}`} className={`border-b ${row.issue ? "bg-amber-50" : row.margin != null && row.margin < 0 ? "bg-red-50" : ""}`}><td className="p-3 font-medium">{row.name}</td><td className="p-3">{row.warehouseName}</td><td className="p-3">{row.quantity.toLocaleString("tr-TR", { maximumFractionDigits: 9 })} {row.unit}</td><td className="p-3">{amount(row.displayedCost, row.currency)}</td><td className="p-3">{amount(row.displayedSale, row.currency)}</td><td className="p-3">{amount(row.costValue, row.currency)}</td><td className="p-3">{amount(row.saleValue, row.currency)}</td><td className="p-3 font-semibold">{percent(row.margin)}</td><td className="p-3">{row.issue ?? "Tam"}</td></tr>)}</tbody></table></div>
+    {!rows.length ? <p className="py-5 text-sm text-muted-foreground">Bu filtrelerde fiziksel stok bulunamadı.</p> : null}
+  </section>;
+}
