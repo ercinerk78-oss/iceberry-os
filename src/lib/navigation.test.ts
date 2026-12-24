@@ -37,9 +37,9 @@ test("procurement approval shortcut reuses the warehouse route and its permissio
 test("warehouse logistics follows the requested operational menu order", () => {
   const group = navigationGroups.find((group) => group.id === "warehouseLogistics");
   assert.deepEqual(group?.children.map((item) => item.id), [
-    "orders", "orderAdmin", "warehouseOrders", "machines", "shipments",
-    "warehousePurchaseRequests", "goodsReceipts", "stock", "stockCountComparison", "barcodes",
-    "profitability", "lots", "counts", "productMappings", "compliance", "movements",
+    "orders", "orderAdmin", "warehousePurchaseRequests", "goodsReceipts",
+    "machines", "counts", "stock", "stockCountComparison", "warehouseOrders",
+    "shipments", "barcodes", "lots", "productMappings", "movements", "compliance", "profitability",
   ]);
 });
 
