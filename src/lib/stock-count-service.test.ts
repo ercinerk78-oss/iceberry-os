@@ -13,7 +13,7 @@ test("create, save, edit, approve and locked edits never mutate warehouse stock"
   const items = new Map<string, { expectedQuantity: number; countedQuantity: number; differenceQuantity: number }>();
   const tx = {
     $queryRaw: async () => [],
-    warehouse: { findUnique: async () => ({ id: "w" }) },
+    warehouse: { findMany: async () => [{ id: "w", name: "Merkez Depo", code: null, type: "CENTRAL", city: "Antalya", isActive: true, archivedAt: null }] },
     stockCount: { create: async () => ({ id: "c" }), findUnique: async () => ({ id: "c", status, warehouseId: "w" }), update: async ({ data: update }: { data: { status: string } }) => { status = update.status; } },
     product: { findUnique: async () => ({ id: "p" }) },
     warehouseStock: { findUnique: async () => ({ quantity: 100 }) },
