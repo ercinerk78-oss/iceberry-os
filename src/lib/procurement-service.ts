@@ -5,7 +5,7 @@ import { assertPurchaseOrderEditable, assertPurchaseQuantity } from "@/lib/purch
 import { calculatePurchaseLine, calculatePurchaseTotals, purchaseOrderNumber, purchaseRequestNumber } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 import { increaseStock } from "@/lib/stock-service";
-import { receiptReplay, receiptSubmission } from "@/lib/receipt-submission";
+import { receiptReplay, receiptSubmission, receiptItemsForRecording } from "@/lib/receipt-submission";
 import { goodsReceiptSchema, purchaseOrderLineSchema, purchaseOrderSchema, purchaseRequestSchema, supplierProductSchema } from "@/lib/validations/procurement";
 
 type PurchaseOrderInput = Parameters<typeof purchaseOrderSchema.parse>[0];
@@ -261,8 +261,7 @@ export async function createGoodsReceipt(input: GoodsReceiptInput, userId?: stri
       item.expectedQuantity = orderItem.remainingQuantity;
     }
 
-    const acceptedItems = data.items.filter((item) => item.acceptedQuantity > 0 || item.receivedQuantity > 0 || item.damagedQuantity > 0);
-    if (!acceptedItems.length) throw new Error("Mal kabul için en az bir miktar girmelisiniz.");
+    const acceptedItems = receiptItemsForRecording(data);
 
     const totalExpectedItems = acceptedItems.reduce((sum, item) => sum + item.expectedQuantity, 0);
     const totalReceivedItems = acceptedItems.reduce((sum, item) => sum + item.receivedQuantity, 0);

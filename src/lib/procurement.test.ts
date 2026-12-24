@@ -3,6 +3,40 @@ import test from "node:test";
 
 import { calculatePurchaseLine, calculatePurchaseTotals, procurementLabel, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { goodsReceiptSchema, purchaseRequestSchema } from "@/lib/validations/procurement";
+import { receiptItemsForRecording } from "./receipt-submission";
+import { readFileSync } from "node:fs";
+
+test("final receipt records undeliverable remaining products with zero quantities", () => {
+  const receipt = goodsReceiptSchema.parse({ purchaseOrderId: "order", closeRemaining: true, items: [
+    { productId: "lotus", expectedQuantity: 56, receivedQuantity: 0, acceptedQuantity: 0 },
+    { productId: "belgian", expectedQuantity: 2, receivedQuantity: 0, acceptedQuantity: 0 },
+  ] });
+  const items = receiptItemsForRecording(receipt);
+  assert.equal(items.length, 2);
+  assert.equal(items.reduce((sum, item) => sum + item.acceptedQuantity, 0), 0);
+  assert.equal(items.reduce((sum, item) => sum + item.expectedQuantity, 0), 58);
+  const service = readFileSync("src/lib/procurement-service.ts", "utf8").split("export async function createGoodsReceipt")[1].split("export async function approvePurchaseOrder")[0];
+  assert.match(service, /receiptItemsForRecording\(data\)/);
+  assert.match(service, /if \(!item.productId \|\| item.acceptedQuantity <= 0\) continue/);
+  assert.match(service, /if \(data.closeRemaining\)/);
+  assert.match(service, /status: "CLOSED"/);
+  assert.match(service, /receiptReplay/);
+});
+
+test("zero receipt without explicit closure remains blocked", () => {
+  const receipt = goodsReceiptSchema.parse({ purchaseOrderId: "order", items: [{ productId: "p", expectedQuantity: 2, receivedQuantity: 0, acceptedQuantity: 0 }] });
+  assert.throws(() => receiptItemsForRecording(receipt), /en az bir miktar/);
+  assert.throws(() => receiptItemsForRecording({ ...receipt, closeRemaining: true, items: [{ ...receipt.items[0], expectedQuantity: 0 }] }), /en az bir miktar/);
+});
+
+test("mixed final receipt retains zero missing lines but normal receipt keeps only actual deliveries", () => {
+  const receipt = goodsReceiptSchema.parse({ purchaseOrderId: "order", items: [
+    { productId: "p", expectedQuantity: 10, receivedQuantity: 5, acceptedQuantity: 5 },
+    { productId: "missing", expectedQuantity: 2, receivedQuantity: 0, acceptedQuantity: 0 },
+  ] });
+  assert.equal(receiptItemsForRecording(receipt).length, 1);
+  assert.equal(receiptItemsForRecording({ ...receipt, closeRemaining: true }).length, 2);
+});
 
 test("goods receipts accept over and under delivery without changing expected quantity", () => {
   for (const quantity of [40, 50, 60]) {

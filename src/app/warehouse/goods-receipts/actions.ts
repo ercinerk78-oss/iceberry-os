@@ -24,7 +24,8 @@ export async function createGoodsReceiptAction(_: GoodsReceiptActionState, formD
       items: receiptItemsFromForm(formData),
     }, user.id);
 
-    await audit("GOODS_RECEIPT_COMPLETED", "GoodsReceipt", receipt.id, "Mal kabul sayımı tamamlandı ve stoklara işlendi.", user.id).catch((error: unknown) => {
+    const hasStockEntry = receipt.items.some(item => item.acceptedQuantity > 0);
+    await audit("GOODS_RECEIPT_COMPLETED", "GoodsReceipt", receipt.id, hasStockEntry ? "Mal kabul sayımı tamamlandı ve stoklara işlendi." : "Mal kabul kaydedildi; stok girişi yapılmadı.", user.id).catch((error: unknown) => {
       reportError("GOODS_RECEIPT_AUDIT_FAILED", error);
     });
     revalidatePath("/warehouse/goods-receipts");
@@ -33,7 +34,7 @@ export async function createGoodsReceiptAction(_: GoodsReceiptActionState, formD
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
     revalidatePath(`/procurement/orders/${String(formData.get("purchaseOrderId") || "")}`);
-    return { ok: true, message: "Mal kabul kaydedildi, kabul edilen miktarlar stoğa işlendi." };
+    return { ok: true, message: formData.get("closeRemaining") === "on" ? hasStockEntry ? "Mal kabul kaydedildi ve sipariş kapatıldı." : "Yeni stok girişi yapılmadan sipariş kapatıldı." : "Mal kabul kaydedildi, kabul edilen miktarlar stoğa işlendi." };
   } catch (error) {
     if (error instanceof ZodError) return { ok: false, message: "Mal kabul bilgilerini kontrol edin. Sayfayı yenileyip tekrar deneyin." };
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2028", "P2034"].includes(error.code)) {

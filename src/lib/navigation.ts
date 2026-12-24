@@ -115,6 +115,7 @@ export const navigationGroups: NavigationGroup[] = [
       item("warehousePurchaseRequests", "navigation.warehousePurchaseRequests", "/warehouse/purchase-requests", "CheckSquare"),
       item("goodsReceipts", "navigation.goodsReceipts", "/warehouse/goods-receipts", "CheckSquare"),
       item("stock", "navigation.stock", "/warehouse/stock", "Warehouse"),
+      item("stockCountComparison", "navigation.stockCountComparison", "/warehouse/stock-count-comparison", "Columns3"),
       item("barcodes", "navigation.barcodes", "/warehouse/barcodes", "Package"),
       item("profitability", "navigation.profitability", "/warehouse/profitability", "LineChart"),
       item("lots", "navigation.lots", "/warehouse/lots", "CalendarRange"),

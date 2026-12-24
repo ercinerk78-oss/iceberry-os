@@ -41,6 +41,7 @@
     "orderAdmin": "Merkez Sipariş Onayı",
     "warehouse": "Depo",
     "stock": "Stok",
+    "stockCountComparison": "Stok & Sayım Kıyaslama",
     "barcodes": "Barkod ve Birimler",
     "profitability": "Stok ve Kârlılık Analizi",
     "warehousePurchaseRequests": "Satın Alma Talepleri",
