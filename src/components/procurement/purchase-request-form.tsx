@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Plus, Search, Trash2, TriangleAlert } from "lucide-react";
 
 import { createPurchaseRequestAction, getRecentPurchaseRequests, type ProcurementActionState } from "@/app/procurement/actions";
 import { Button } from "@/components/ui/button";
@@ -141,14 +141,18 @@ export function PurchaseRequestForm({
 
             return (
               <div key={line.key} className="grid gap-3 rounded-lg border p-3 lg:grid-cols-[1.5fr_0.45fr_0.55fr_0.45fr_0.8fr_0.9fr_auto]">
-                <div className="relative text-xs">
-                  Ürün
+                <div className="relative min-w-0 text-sm">
+                  <label htmlFor={`purchase-product-${line.key}`} className="block text-base font-bold text-gray-950">Ürün Adı / SKU ile Ara</label>
+                  <div className="relative mt-2">
+                  <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-gray-700" />
                   <input
+                    id={`purchase-product-${line.key}`}
                     value={line.productSearch}
                     onChange={(event) => updateLine(line.key, { productSearch: event.target.value, productId: "" })}
                     placeholder="Ürün adı veya SKU ara"
-                    className="mt-1 h-10 w-full rounded-lg border px-2"
+                    className="h-12 w-full min-w-0 rounded-md border-2 border-gray-600 bg-white pl-11 pr-3 text-base font-semibold text-gray-950 shadow-sm placeholder:font-medium placeholder:text-gray-600 focus-visible:border-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30"
                   />
+                  </div>
                   <input type="hidden" name="productId" value={line.productId} />
                   {line.productSearch && !line.productId ? (
                     <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border bg-white p-1 shadow-lg">
@@ -157,10 +161,10 @@ export function PurchaseRequestForm({
                           key={item.id}
                           type="button"
                           onClick={() => updateLine(line.key, { productId: item.id })}
-                          className="block w-full rounded-md px-3 py-2 text-left hover:bg-[#f8faf6]"
+                          className="block min-h-12 w-full rounded-md px-3 py-3 text-left text-base text-gray-950 hover:bg-[#f8faf6] focus-visible:outline-2 focus-visible:outline-emerald-700"
                         >
-                          <span className="font-medium">{item.name}</span>
-                          <span className="block text-[11px] text-[#65705f]">{item.sku} · {item.unit}</span>
+                          <span className="break-words font-semibold">{item.name}</span>
+                          <span className="block text-sm text-gray-700">{item.sku} · {item.unit}</span>
                         </button>
                       ))}
                       {!matches.length ? <p className="px-3 py-2 text-[#65705f]">Ürün bulunamadı.</p> : null}
