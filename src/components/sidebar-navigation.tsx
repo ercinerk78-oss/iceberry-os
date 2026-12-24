@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "./brand-shell.module.css";
 import type { ComponentType } from "react";
 import { useState } from "react";
 import {
@@ -83,7 +84,7 @@ export function SidebarNavigation({
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
 
   return (
-    <nav className="mt-8 space-y-2 overflow-y-auto pr-1">
+    <nav aria-label="Ana menü" className={`${styles.navigation} mt-5 min-h-0 flex-1 space-y-2 overflow-y-auto pb-5 pr-1`}>
       {dashboard ? <LeafLink item={dashboard} activeHref={activeHref} level="top" /> : null}
       <div className="space-y-1 pt-1">
         {groups.map((group) => {

@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
+import { DashboardMetricGrid } from "@/components/dashboard-metric-grid";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import styles from "@/components/brand-shell.module.css";
 import { activeCandidateWhere, activeLeadWhere } from "@/lib/active-records";
 import { activeMainBranchWhere, currentMainBranchWhere, visibleMainBranchConceptWhere, withNonHotelMainBranchWhere } from "@/lib/branch-visibility";
 import { getTranslations } from "@/lib/i18n/server";
@@ -223,30 +225,8 @@ export default async function Home() {
 
   return (
     <AppShell activeHref="/dashboard" eyebrow={t("dashboard.eyebrow")} title={t("dashboard.title")}>
-      <div className="space-y-6">
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {metrics.map((metric) => (
-            <Link key={metric.title} href={metric.href} className="block">
-              <Card className="h-full rounded-lg border-[#dfe4dc] bg-white shadow-none transition hover:-translate-y-0.5 hover:shadow-md">
-                <CardHeader className="gap-3 pb-2">
-                  <div className={`flex size-10 items-center justify-center rounded-lg ring-1 ${metric.tone}`}>
-                    <metric.icon className="size-5" />
-                  </div>
-                  <CardTitle className="text-sm font-medium text-[#65705f]">{metric.title}</CardTitle>
-                  <CardAction>
-                    <Badge variant="secondary" className="bg-[#eef2ea] text-[#364036]">
-                      {metric.change}
-                    </Badge>
-                  </CardAction>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-3xl font-semibold tracking-tight">{number.format(metric.value)}</div>
-                  <p className="mt-1 text-sm text-[#65705f]">{metric.description}</p>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </section>
+      <div className={`${styles.dashboard} space-y-7`}>
+        <DashboardMetricGrid metrics={metrics} />
 
         <section className="grid gap-4 xl:grid-cols-[1fr_0.8fr]">
           <Card className="shadow-none">
@@ -328,7 +308,7 @@ export default async function Home() {
         <section className="grid gap-4 xl:grid-cols-2">
           <Card className="shadow-none">
             <CardHeader>
-              <CardTitle>Qualification Score Dağılımı</CardTitle>
+              <CardTitle>Yatırımcı Puanı Dağılımı</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-5">
               {scoreDistribution.map(([label, value]) => (

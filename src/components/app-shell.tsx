@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   Bell,
   Search,
-  Sparkles,
 } from "lucide-react";
 
 import { logout } from "@/app/login/actions";
@@ -10,7 +9,8 @@ import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { MobileNavigation, type MobileNavigationGroup, type MobileNavigationItem } from "@/components/mobile-navigation";
 import { SidebarNavigation, type SidebarNavigationGroup, type SidebarNavigationItem } from "@/components/sidebar-navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { BrandLogo } from "@/components/brand-logo";
+import styles from "./brand-shell.module.css";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { DocumentPermissionsProvider } from "@/components/documents/document-permissions";
@@ -48,41 +48,26 @@ export async function AppShell({
   const mobileGroups = navigationGroups satisfies MobileNavigationGroup[];
 
   return (
-    <main className="min-h-screen bg-[#f6f7f4] text-[#1b1f1c]">
+    <main className={`${styles.shell} min-h-screen`}>
       <div className="flex min-h-screen">
-        <aside className="hidden w-72 shrink-0 border-r border-[#dfe4dc] bg-[#17201b] px-4 py-5 text-white lg:flex lg:flex-col">
-          <Link href="/dashboard" className="flex items-center gap-3 px-2">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-[#a8ff60] text-[#17201b]">
-              <Sparkles className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#a8ff60]">
-                {t("app.brand")}
-              </p>
-              <h1 className="text-xl font-semibold">{t("app.panel")}</h1>
-            </div>
+        <aside className={`${styles.sidebar} hidden shrink-0 px-4 py-5 lg:flex lg:flex-col`}>
+          <Link href="/dashboard" className={styles.brand} aria-label="Iceberry OS">
+            <BrandLogo />
           </Link>
 
           <SidebarNavigation key={activeHref} dashboard={dashboard} groups={navigationGroups} activeHref={activeHref} />
 
-          <div className="mt-auto rounded-lg border border-white/12 bg-white/8 p-4">
-            <Badge className="bg-[#a8ff60] text-[#17201b] hover:bg-[#a8ff60]">
-              {t("app.productBadge")}
-            </Badge>
-            <p className="mt-3 text-sm leading-6 text-white/74">
-              {t("app.sidebarHint")}
-            </p>
-          </div>
+          <div className={styles.footer}><span className="font-semibold text-[#008fc9]">Iceberry</span><span className="text-[#ed145b]"> OS</span></div>
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-[#dfe4dc] bg-[#f6f7f4]/92 px-4 py-4 backdrop-blur md:px-8">
+          <header className={`${styles.header} sticky top-0 z-30 px-4 py-4 md:px-8`}>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 <MobileNavigation key={activeHref} dashboard={mobileDashboard} groups={mobileGroups} activeHref={activeHref} />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[#65705f]">{eyebrow}</p>
-                  <h2 className="truncate text-2xl font-semibold tracking-tight md:text-3xl">
+                  <p className="text-xs font-semibold text-[#0077ac]">{eyebrow}</p>
+                  <h2 className="break-words text-xl font-semibold md:text-2xl">
                     {title}
                   </h2>
                 </div>
@@ -98,7 +83,7 @@ export async function AppShell({
                   locale={locale}
                   labels={{ label: t("language.label"), tr: t("language.tr"), en: t("language.en") }}
                 />
-                <Button size="icon" variant="outline" className="size-10 bg-white">
+                <Button size="icon" variant="outline" className="size-10 bg-white" aria-label="Bildirimler" title="Bildirimler">
                   <Bell className="size-4" />
                 </Button>
                 {user ? (
@@ -115,7 +100,7 @@ export async function AppShell({
                   </form>
                 ) : null}
                 <Avatar className="size-10">
-                  <AvatarFallback className="bg-[#17201b] text-white">
+                  <AvatarFallback className="bg-[#eaf6fc] font-semibold text-[#0077ac]">
                     {user?.name
                       .split(" ")
                       .map((part) => part[0])

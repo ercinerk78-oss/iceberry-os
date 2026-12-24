@@ -26,7 +26,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Store,
   Truck,
   UsersRound,
@@ -35,6 +34,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
+import styles from "./brand-shell.module.css";
 import {
   activeNavigationGroupId,
   isNavigationItemActive,
@@ -112,31 +113,25 @@ export function MobileNavigation({ dashboard, groups, activeHref }: MobileNaviga
       />
       <aside
         id="mobile-navigation-drawer"
-        className="fixed left-0 top-0 z-[100] flex h-[100dvh] w-[min(88vw,22rem)] flex-col overflow-y-auto bg-[#17201b] px-4 py-5 text-white shadow-2xl lg:hidden"
+        className={`${styles.drawer} fixed left-0 top-0 z-[100] flex h-[100dvh] w-[min(88vw,22rem)] flex-col overflow-y-auto px-4 py-5 shadow-2xl lg:hidden`}
       >
         <div className="flex items-center justify-between gap-3">
           <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-[#a8ff60] text-[#17201b]">
-              <Sparkles className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#a8ff60]">Iceberry</p>
-              <h2 className="text-lg font-semibold">OS Panel</h2>
-            </div>
+            <BrandLogo />
           </Link>
           <Button
             type="button"
             size="icon"
             variant="ghost"
             aria-label="Mobil menüyü kapat"
-            className="size-9 text-white hover:bg-white/10 hover:text-white"
+            className="size-9 text-[#526371] hover:bg-[#eaf6fc] hover:text-[#0077ac]"
             onClick={() => setOpen(false)}
           >
             <X className="size-5" />
           </Button>
         </div>
 
-        <nav className="mt-6 min-h-0 flex-1 space-y-2 pb-4">
+        <nav aria-label="Mobil ana menü" className={`${styles.navigation} mt-6 min-h-0 flex-1 space-y-2 pb-4`}>
           {dashboard ? <DrawerLink item={dashboard} activeHref={activeHref} onClose={() => setOpen(false)} level="top" /> : null}
 
           {groups.map((group) => {
