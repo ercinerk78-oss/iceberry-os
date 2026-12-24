@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+export { turkeyDateTime as procurementDateTime } from "./turkey-date-time";
 
 export const PURCHASE_ORDER_STATUSES = [
   ["DRAFT", "Taslak"],

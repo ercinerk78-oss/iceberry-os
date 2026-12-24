@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PurchaseOrderJpgButton } from "@/components/procurement/purchase-order-jpg-button";
 import { Card } from "@/components/ui/card";
-import { procurementDate, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
+import { procurementDate, procurementDateTime, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export default async function PurchaseOrderArchivePage({ searchParams }: { searc
                             {order.notes ? <p className="rounded-md bg-[#f8faf6] p-2">{order.notes}</p> : null}
                             {order.approvals.map((approval) => (
                               <p key={approval.id} className="rounded-md bg-[#f8faf6] p-2">
-                                {approval.comment} · {procurementDate(approval.actedAt)}
+{approval.comment} · {procurementDateTime(approval.actedAt)}
                               </p>
                             ))}
                             {!order.notes && !order.approvals.length ? <p>Not yok.</p> : null}
@@ -92,7 +92,7 @@ export default async function PurchaseOrderArchivePage({ searchParams }: { searc
                       <td className="px-4 py-4">{order.warehouse.name}</td>
                       <td className="px-4 py-4"><Badge variant="outline">{completedDeliveryLabel(order.status, order.items) ?? procurementLabel(PURCHASE_ORDER_STATUSES, order.status)}</Badge></td>
                       <td className="px-4 py-4">{procurementDate(order.orderDate)}</td>
-                      <td className="px-4 py-4">{procurementDate(order.closedAt ?? order.cancelledAt ?? order.updatedAt)}</td>
+<td className="px-4 py-4">{procurementDateTime(order.closedAt ?? order.cancelledAt ?? order.updatedAt)}</td>
                       <td className="px-4 py-4">{received} / {ordered}</td>
                       <td className="px-4 py-4">{procurementMoney(order.grandTotal, order.currency)}</td>
                       <td className="px-4 py-4">

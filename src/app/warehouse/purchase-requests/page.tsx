@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PurchaseRequestForm } from "@/components/procurement/purchase-request-form";
 import { PurchaseRequestCancelForm } from "@/components/procurement/purchase-request-cancel-form";
 import { canCancelPurchaseRequest } from "@/lib/purchase-request-cancellation";
-import { procurementDate, procurementLabel, PURCHASE_PRIORITIES, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
+import { procurementDate, procurementDateTime, procurementLabel, PURCHASE_PRIORITIES, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 
@@ -98,7 +98,7 @@ export default async function WarehousePurchaseRequestsPage({ searchParams }: { 
                     Sipariş: {procurementDate(request.orderDate)} · İhtiyaç: {procurementDate(request.neededByDate)} · Termin: {procurementDate(request.termDate)}
                   </p>
                 </div>
-                <p className="text-sm text-[#65705f]">{procurementDate(request.createdAt)}</p>
+                <p className="text-sm text-[#65705f]">{procurementDateTime(request.createdAt)}</p>
                 <Button asChild variant="outline"><Link href={`/warehouse/purchase-requests/${request.id}`}>İncele</Link></Button>
                 {["DRAFT", "SUBMITTED"].includes(request.status) && !request.purchaseOrder ? <Button asChild variant="outline"><Link href={`/warehouse/purchase-requests/${request.id}`}>{request.status === "DRAFT" ? "Düzenle / Onaya Gönder" : "Düzenle"}</Link></Button> : null}
                 {canCancelPurchaseRequest(request.status, Boolean(request.purchaseOrder)) ? <PurchaseRequestCancelForm requestId={request.id} requestNumber={request.requestNumber} /> : null}

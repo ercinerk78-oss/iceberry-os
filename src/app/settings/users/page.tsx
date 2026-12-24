@@ -25,6 +25,7 @@ function formatDate(date: Date | null) {
     ? new Intl.DateTimeFormat("tr-TR", {
         dateStyle: "short",
         timeStyle: "short",
+        timeZone: "Europe/Istanbul",
       }).format(date)
     : "-";
 }

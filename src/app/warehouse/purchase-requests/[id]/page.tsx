@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { procurementDate, procurementMoney, procurementLabel, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
+import { procurementDateTime, procurementMoney, procurementLabel, PURCHASE_REQUEST_STATUSES } from "@/lib/procurement";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,7 @@ export default async function PurchaseRequestDraftPage({ params }: { params: Pro
       <Button asChild variant="outline"><Link href={canReadOrders ? "/procurement/requests" : "/warehouse/purchase-requests"}>Taleplere Dön</Link></Button>
       <section className="space-y-3 border-b pb-4">
         <h2 className="text-lg font-semibold">{request.title}</h2>
-        <p className="text-sm">{procurementLabel(PURCHASE_REQUEST_STATUSES, request.status)} · {request.warehouse.name} · {request.supplier?.name ?? "DİĞER / BELİRSİZ"} · {procurementDate(request.createdAt)}</p>
+        <p className="text-sm">{procurementLabel(PURCHASE_REQUEST_STATUSES, request.status)} · {request.warehouse.name} · {request.supplier?.name ?? "DİĞER / BELİRSİZ"} · {procurementDateTime(request.createdAt)}</p>
         {request.notes ? <p className="whitespace-pre-wrap text-sm">{request.notes}</p> : null}
         {request.purchaseOrder ? canReadOrders ? <Button asChild variant="outline"><Link href={`/procurement/orders/${request.purchaseOrder.id}`}>{request.purchaseOrder.orderNumber}</Link></Button> : <p className="text-sm">Bağlı sipariş: {request.purchaseOrder.orderNumber}</p> : null}
         <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b"><tr>{["Ürün", "SKU", "Talep Miktarı", "Onaylanan Miktar", "Tahmini Birim Fiyat", "KDV", "Not"].map(label => <th key={label} className="p-3 font-semibold">{label}</th>)}</tr></thead><tbody>{request.items.map(item => <tr key={item.id} className="border-b"><td className="p-3">{item.productName}</td><td className="p-3">{item.sku}</td><td className="p-3">{item.requestedQuantity.toLocaleString("tr-TR")} {item.unit}</td><td className="p-3">{item.approvedQuantity?.toLocaleString("tr-TR") ?? "—"}</td><td className="p-3">{item.estimatedUnitCost == null ? "—" : procurementMoney(item.estimatedUnitCost)}</td><td className="p-3">%{item.vatRate.toString()}</td><td className="p-3">{item.notes ?? "—"}</td></tr>)}</tbody></table></div>

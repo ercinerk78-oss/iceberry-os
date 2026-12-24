@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PurchaseOrderJpgButton } from "@/components/procurement/purchase-order-jpg-button";
 import { Card } from "@/components/ui/card";
-import { procurementDate, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
+import { procurementDate, procurementDateTime, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +88,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
                             {order.notes ? <p className="rounded-md bg-[#f8faf6] p-2">{order.notes}</p> : null}
                             {order.approvals.map((approval) => (
                               <p key={approval.id} className="rounded-md bg-[#f8faf6] p-2">
-                                {approval.comment} · {procurementDate(approval.actedAt)}
+{approval.comment} · {procurementDateTime(approval.actedAt)}
                               </p>
                             ))}
                             {!order.notes && !order.approvals.length ? <p>Not yok.</p> : null}

@@ -1,3 +1,5 @@
+import { turkeyDateTime } from "./turkey-date-time";
+
 export const ORDER_STATUSES = [
   ["DRAFT", "Depo Taslağı"],
   ["DRAFT_CANCELLED", "İptal Edilen Taslak"],
@@ -38,9 +40,7 @@ export function money(value: number, currency = "TRY") {
 }
 
 export function dateTime(value: Date | string | null | undefined) {
-  return value
-    ? new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
-    : "-";
+  return turkeyDateTime(value);
 }
 
 export function orderNumber() {

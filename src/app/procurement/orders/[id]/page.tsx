@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PurchaseOrderJpgButton } from "@/components/procurement/purchase-order-jpg-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { procurementDate, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
+import { procurementDate, procurementDateTime, procurementLabel, procurementMoney, PURCHASE_ORDER_STATUSES } from "@/lib/procurement";
 import { prisma } from "@/lib/prisma";
 import { PurchaseLineEditForm } from "@/components/procurement/purchase-line-edit-form";
 import { PurchaseLineChangeForm } from "@/components/procurement/purchase-line-change-form";
@@ -119,7 +119,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
                 {order.goodsReceipts.map((receipt) => (
                   <div key={receipt.id} className="rounded-lg border p-3 text-sm">
                     <div className="flex justify-between"><b>{receipt.invoiceNumber ?? receipt.externalDocumentId ?? receipt.id}</b><Badge variant="outline">{receipt.status}</Badge></div>
-                    <p className="text-[#65705f]">Kalem: {receipt.items.length} · {procurementDate(receipt.createdAt)}</p>
+<p className="text-[#65705f]">Kalem: {receipt.items.length} · {procurementDateTime(receipt.createdAt)}</p>
                   </div>
                 ))}
                 {!order.goodsReceipts.length ? <Empty text="Bu siparişe bağlı mal kabul yok." /> : null}
@@ -236,7 +236,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
               {order.approvals.map((approval) => (
                 <div key={approval.id} className="border-l-2 border-[#a8ff60] pl-3 text-sm">
                   <p className="font-medium">{approval.action}</p>
-                  <p className="text-[#65705f]">{approval.comment ?? approval.status} · {procurementDate(approval.actedAt)}</p>
+<p className="text-[#65705f]">{approval.comment ?? approval.status} · {procurementDateTime(approval.actedAt)}</p>
                 </div>
               ))}
             </CardContent>
