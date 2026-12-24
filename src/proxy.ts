@@ -191,7 +191,7 @@ function legacyLeadRedirect(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (path === "/api/cron/machine-alerts") return NextResponse.next();
-  if (path.startsWith("/_next") || path === "/favicon.ico" || publicWebhookPrefixes.some((prefix) => path.startsWith(prefix))) {
+  if (path.startsWith("/_next") || path === "/favicon.ico" || path === "/iceberry-logo.png" || publicWebhookPrefixes.some((prefix) => path.startsWith(prefix))) {
     return NextResponse.next();
   }
 
