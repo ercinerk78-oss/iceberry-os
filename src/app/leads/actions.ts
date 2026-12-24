@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { activeLeadWhere } from "@/lib/active-records";
 import { requireUser } from "@/lib/auth";
+import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { leadCategoryLabel, leadStatusLabel } from "@/lib/leads";
 import { prisma } from "@/lib/prisma";
 import { parseMultiValue, replaceCandidateConcepts, replaceLeadConcepts } from "@/lib/qualification";
@@ -22,6 +23,8 @@ const stringOrNull = (value?: string) => value || null;
 const refresh = (id?: string) => {
   revalidatePath("/leads");
   revalidatePath("/candidates");
+  revalidatePath("/appointments");
+  revalidatePath("/appointments/list");
   if (id) revalidatePath(`/leads/${id}`);
   revalidatePath("/");
   revalidatePath("/dashboard");
@@ -94,6 +97,7 @@ export async function createLead(_: LeadActionState, formData: FormData): Promis
 
 export async function updateLead(leadId: string, _: LeadActionState, formData: FormData): Promise<LeadActionState> {
   const user = await requireUser();
+  if (!["leads", "appointments"].some(permission => hasPermissionWithOverrides(user.role, permission as "leads" | "appointments", user.permissions))) return { success: false, message: "Aday bilgilerini düzenleme yetkiniz yok." };
   const parsed = leadSchema.safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
@@ -107,6 +111,7 @@ export async function updateLead(leadId: string, _: LeadActionState, formData: F
     const manualFields = ["fullName", "phone", "email", "city", "investmentBudget", "requestedConcept", "description"];
 
     await prisma.$transaction(async (tx) => {
+      const previous = await tx.lead.findUniqueOrThrow({ where: { id: leadId }, select: { requestedConcept: true } });
       await tx.lead.update({
         where: { id: leadId },
         data: {
@@ -126,7 +131,7 @@ export async function updateLead(leadId: string, _: LeadActionState, formData: F
           },
         },
       });
-      await replaceLeadConcepts(tx, leadId, selectedConcepts);
+      if (concepts.length || previous.requestedConcept !== data.requestedConcept) await replaceLeadConcepts(tx, leadId, selectedConcepts);
     });
 
     refresh(leadId);

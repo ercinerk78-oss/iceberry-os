@@ -9,6 +9,8 @@ import {
 } from "@/app/appointments/actions";
 import { AppShell } from "@/components/app-shell";
 import { AppointmentCompleteDialog } from "@/components/appointments/appointment-complete-dialog";
+import { AppointmentLeadEditDialog } from "@/components/appointments/appointment-lead-edit-dialog";
+import { requirePermission } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { activeLeadWhere } from "@/lib/active-records";
@@ -31,6 +33,7 @@ type Params = {
 };
 
 export default async function AppointmentListPage({ searchParams }: { searchParams: Promise<Params> }) {
+  await requirePermission("appointments");
   const params = await searchParams;
   const today = todayInAppointmentTimeZone();
   const { start: startOfDay, end: endOfDay } = appointmentDayRange(today);
@@ -41,7 +44,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
 
   const appointments = await prisma.leadAppointment.findMany({
     where,
-    include: { lead: { select: { id: true, fullName: true, city: true, phone: true, investmentBudget: true, requestedConcept: true, leadCategory: true } } },
+    include: { lead: { select: { id: true, fullName: true, city: true, phone: true, email: true, source: true, description: true, investmentBudget: true, requestedConcept: true, leadCategory: true } } },
     orderBy: { appointmentDate: "asc" },
     take: APPOINTMENT_LIST_LIMIT,
   }).catch((error) => {
@@ -123,6 +126,7 @@ export default async function AppointmentListPage({ searchParams }: { searchPara
                         {appointment.notes ? <p className="mt-2 text-sm text-[#65705f]">{appointment.notes}</p> : null}
                       </div>
                       <div className="grid gap-2">
+                        <AppointmentLeadEditDialog lead={appointment.lead} />
                         <Button asChild size="sm" variant="outline">
                           <a href={phoneHref(appointment.lead.phone)}>
                             <PhoneCall className="size-4" />

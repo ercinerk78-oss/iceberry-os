@@ -50,7 +50,7 @@ export function AppointmentLeadEditDialog({ lead }: { lead: EditableAppointmentL
 
     const timer = setTimeout(() => setOpen(false), 650);
     return () => clearTimeout(timer);
-  }, [state.success]);
+  }, [state]);
 
   const dialog = open ? (
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#17201b]/45 p-3 backdrop-blur-sm sm:p-4">
@@ -58,15 +58,14 @@ export function AppointmentLeadEditDialog({ lead }: { lead: EditableAppointmentL
         <div ref={panelRef} className="flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-lg bg-white shadow-2xl ring-1 ring-black/10 sm:max-h-[calc(100dvh-3rem)] md:max-w-3xl">
           <div className="flex shrink-0 items-center justify-between border-b bg-white px-5 py-4">
             <div>
-              <h3 className="text-lg font-semibold">Lead Bilgilerini Düzenle</h3>
-              <p className="text-sm text-[#65705f]">Randevu öncesi yanlış girilen kişi bilgilerini güncelle.</p>
+              <h3 className="text-lg font-semibold">Aday Bilgilerini Düzenle</h3>
             </div>
             <Button type="button" size="icon" variant="ghost" onClick={() => setOpen(false)}>
               <X className="size-4" />
             </Button>
           </div>
           <div className="min-h-0 overflow-y-auto">
-            <form ref={formRef} action={action} className="grid gap-4 p-5 md:grid-cols-2">
+            <form ref={formRef} action={action} onReset={event => event.preventDefault()} className="grid gap-4 p-5 md:grid-cols-2">
               <input type="hidden" name="source" value={lead.source} />
               <Field name="fullName" label="Ad Soyad" defaultValue={lead.fullName} error={state.errors?.fullName} />
               <Field name="phone" label="Telefon" defaultValue={lead.phone} error={state.errors?.phone} />
@@ -109,7 +108,7 @@ export function AppointmentLeadEditDialog({ lead }: { lead: EditableAppointmentL
     <>
       <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
         <Pencil className="size-4" />
-        Düzenle
+        Bilgileri Düzenle
       </Button>
       {dialog && typeof document !== "undefined" ? createPortal(dialog, document.body) : null}
     </>
