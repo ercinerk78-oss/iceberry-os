@@ -6,6 +6,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Keep unzipper's unused, optional S3 integration lazy-loaded by Node.js.
+  serverExternalPackages: ["unzipper"],
   outputFileTracingExcludes: {
     "/*": ["./node_modules/.prisma/client/*.tmp*"],
   },

@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { PassThrough, Readable } from "node:stream";
+import ExcelJS from "exceljs";
+import * as blob from "@vercel/blob";
+import * as blobClient from "@vercel/blob/client";
+
+const require = createRequire(new URL("../../package.json", import.meta.url));
+function installedVersion(loader: NodeJS.Require, name: string) {
+  let directory = dirname(loader.resolve(name));
+  while (directory !== dirname(directory)) {
+    const file = join(directory, "package.json");
+    if (existsSync(file)) {
+      const manifest = JSON.parse(readFileSync(file, "utf8"));
+      if (manifest.name === name) return String(manifest.version);
+    }
+    directory = dirname(directory);
+  }
+  throw new Error(`Package manifest not found: ${name}`);
+}
+
+test("security overrides resolve patched helpers without replacing the main database, storage or Excel APIs", () => {
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+  const patched = { semver: new Set(["6.3.2", "7.8.6"]), effect: new Set(["3.22.6"]), zod: new Set(["4.6.7"]), unzipper: new Set(["0.12.5"]) };
+  for (const [path, record] of Object.entries(lock.packages) as [string, { version?: string }][]) {
+    const name = path.split("/node_modules/").at(-1)?.replace(/^node_modules\//, "");
+    if (name && name in patched) assert.ok(patched[name as keyof typeof patched].has(record.version!), `${path}: ${record.version}`);
+  }
+  const configRequire = createRequire(require.resolve("@prisma/config"));
+  const excelRequire = createRequire(require.resolve("exceljs"));
+  const oidcRequire = createRequire(require.resolve("@vercel/oidc"));
+  const cliRequire = createRequire(oidcRequire.resolve("@vercel/cli-config"));
+  assert.equal(installedVersion(configRequire, "effect"), "3.22.6");
+  assert.equal(installedVersion(excelRequire, "unzipper"), "0.12.5");
+  assert.equal(installedVersion(cliRequire, "zod"), "4.6.7");
+  assert.equal(lock.packages["node_modules/prisma"].version, "6.19.0");
+  assert.equal(installedVersion(require, "@prisma/client"), "6.19.0");
+  assert.equal(installedVersion(require, "@vercel/blob"), "2.9.0");
+  assert.equal(installedVersion(require, "exceljs"), "4.4.0");
+  assert.match(readFileSync("next.config.ts", "utf8"), /serverExternalPackages: \["unzipper"\]/);
+  assert.equal(lock.packages["node_modules/@aws-sdk/client-s3"], undefined);
+});
+
+test("Excel buffer roundtrip preserves Turkish names, leading-zero SKU, prices, formula and formatting", async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Ürünler");
+  sheet.addRow(["SKU", "Ürün", "Miktar", "Fiyat", "Toplam"]);
+  sheet.addRow(["001", "Çilek Yoğurt Karışımı", 12, 99.9, { formula: "C2*D2", result: 1198.8 }]);
+  sheet.getCell("A2").numFmt = "@";
+  sheet.getCell("D2").numFmt = "#,##0.00";
+  const restored = new ExcelJS.Workbook();
+  await restored.xlsx.load(await book.xlsx.writeBuffer());
+  const row = restored.getWorksheet("Ürünler")!.getRow(2);
+  assert.equal(row.getCell(1).value, "001");
+  assert.equal(row.getCell(2).value, "Çilek Yoğurt Karışımı");
+  assert.equal(row.getCell(3).value, 12);
+  assert.equal(row.getCell(4).value, 99.9);
+  assert.equal(row.getCell(4).numFmt, "#,##0.00");
+  assert.deepEqual(row.getCell(5).value, { formula: "C2*D2", result: 1198.8 });
+});
+
+test("Excel streaming writer and reader remain compatible with the scoped ZIP-reader update", async () => {
+  const output = new PassThrough();
+  const chunks: Buffer[] = [];
+  output.on("data", chunk => chunks.push(Buffer.from(chunk)));
+  const writer = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: output, useSharedStrings: false });
+  const sheet = writer.addWorksheet("Sayım");
+  for (const row of [["SKU", "Miktar"], ["001", 12], ["049", 50]]) sheet.addRow(row).commit();
+  sheet.commit();
+  await writer.commit();
+  const reader = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([Buffer.concat(chunks)]), { sharedStrings: "cache", worksheets: "emit" });
+  const rows: unknown[][] = [];
+  for await (const sheet of reader) for await (const row of sheet) rows.push([row.getCell(1).value, row.getCell(2).value]);
+  assert.deepEqual(rows, [["SKU", "Miktar"], ["001", 12], ["049", 50]]);
+});
+
+test("private Blob and presigned upload interfaces remain available with the patched validation helper", () => {
+  for (const name of ["get", "put", "del", "list", "issueSignedToken"] as const) assert.equal(typeof blob[name], "function");
+  assert.equal(typeof blobClient.handleUploadPresigned, "function");
+  assert.equal(typeof blobClient.uploadPresigned, "function");
+  const oidcRequire = createRequire(require.resolve("@vercel/oidc"));
+  const config = oidcRequire("@vercel/cli-config") as { telemetryConfigSchema: { safeParse(value: unknown): { success: boolean } } };
+  assert.equal(config.telemetryConfigSchema.safeParse({ enabled: false }).success, true);
+  assert.equal(config.telemetryConfigSchema.safeParse({ enabled: "invalid" }).success, false);
+});
