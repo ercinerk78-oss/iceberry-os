@@ -53,7 +53,7 @@ export function OrderTable({ orders, admin = false, canApprove = admin }: { orde
                 <Badge variant="outline" className={admin ? "max-w-full whitespace-normal text-left" : undefined}>{warehouseLabel(ORDER_STATUSES, order.status)}</Badge>
                 <div className="mt-1 text-xs">Fatura: {order.invoiceStatus}</div>
               </td>
-              <td data-label="Kalem" className={`${cellClass} ${admin ? "md:max-w-[190px]" : ""}`}>
+              <td data-label="Kalem" className={`${cellClass} ${admin ? "md:max-w-[190px]" : ""} ${admin && order.items.some(item => orderShortageState(item) !== "none") ? "col-span-2" : ""}`}>
                 {order.items.length} / {order.items.reduce((total, item) => total + item.quantity, 0)} ürün
                 {order.items.filter((item) => orderShortageState(item) !== "none").map((item,index) => (
                   <div key={item.id ?? index} className={`mt-1 max-w-sm text-sm font-semibold ${orderShortageState(item) === "open" ? "text-rose-700" : "text-emerald-700"}`}>
