@@ -14,6 +14,7 @@ Scoped npm overrides keep the application's direct dependencies unchanged:
 | effect | 3.18.4 | 3.22.6 | Prisma config helper only |
 | unzipper | 0.10.14 | 0.12.5 | ExcelJS only |
 | deepmerge-ts | 7.1.5 | 8.0.0 | Prisma config helper only |
+| uuid | 8.3.2 | 11.1.1 | ExcelJS only |
 
 The unzipper override is outside ExcelJS's original 0.10.x range. Its Parse
 interface is exercised by a real ExcelJS streaming-writer/reader regression test
@@ -37,6 +38,7 @@ uses Workbook.xlsx.load. It is not reported as fixed by this maintenance change.
 Before: 12 affected-package entries (10 high, 2 moderate).
 After initial maintenance: 5 affected-package entries (3 high, 2 moderate).
 After scoped Prisma helper maintenance: 2 moderate entries; zero high entries.
+After scoped Excel UUID maintenance: zero affected-package entries.
 These are dependency-chain entries, not twelve or five distinct vulnerabilities.
 No advisory has been suppressed and no audit exception hides remaining findings.
 
@@ -57,15 +59,18 @@ No advisory has been suppressed and no audit exception hides remaining findings.
   validation, Prisma 6.19.0 client generation and production build remain release
   gates. No Prisma major update, schema change or new migration is introduced.
 
-### uuid / ExcelJS: Moderate
+### Resolved: uuid / ExcelJS
 
 - Advisory: https://github.com/advisories/GHSA-w5hq-g745-h8pq
-- Installed helper: uuid 8.3.2; the advisory's fix starts at 11.1.1.
+- Installed helper: uuid 11.1.1, pinned only for ExcelJS; ExcelJS remains 4.4.0.
 - ExcelJS uses uuid.v4 without a caller-provided output buffer in its conditional
   formatting extension. The advisory concerns v3/v5/v6 with an output buffer.
   The vulnerable operation was not found in the application's observed use.
-- The remaining alert is retained. Do not downgrade ExcelJS to an older major to
-  silence it, or substitute a new uuid major without explicit compatibility tests.
+- The selected major retains CommonJS require and v4, both used by ExcelJS.
+  A real extended icon-set workbook export exercises that integration and checks
+  unique valid UUIDs in worksheet XML, followed by importing the workbook again.
+  Additional regression coverage verifies invalid v3/v5/v6 output buffers throw
+  without partial writes. No advisory is hidden and ExcelJS is not downgraded.
 
 ## Verification Boundaries
 
@@ -76,7 +81,7 @@ does not by itself prove production storage credentials or database connectivity
 
 Verified locally:
 
-- 464 tests passed, including Prisma config, Excel import/export and private storage checks.
+- 466 tests passed, including Prisma config, Excel import/export and private storage checks.
 - Prisma schema validation passed using a non-production placeholder URL; no
   database connection or mutation was needed.
 - Production build and its TypeScript check passed.

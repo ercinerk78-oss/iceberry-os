@@ -37,6 +37,7 @@ test("security overrides resolve patched helpers without replacing the main data
   assert.equal(installedVersion(configRequire, "effect"), "3.22.6");
   assert.equal(installedVersion(configRequire, "deepmerge-ts"), "8.0.0");
   assert.equal(installedVersion(excelRequire, "unzipper"), "0.12.5");
+  assert.equal(installedVersion(excelRequire, "uuid"), "11.1.1");
   assert.equal(installedVersion(cliRequire, "zod"), "4.6.7");
   assert.equal(lock.packages["node_modules/prisma"].version, "6.19.0");
   assert.equal(installedVersion(require, "@prisma/client"), "6.19.0");
@@ -44,6 +45,40 @@ test("security overrides resolve patched helpers without replacing the main data
   assert.equal(installedVersion(require, "exceljs"), "4.4.0");
   assert.match(readFileSync("next.config.ts", "utf8"), /serverExternalPackages: \["unzipper"\]/);
   assert.equal(lock.packages["node_modules/@aws-sdk/client-s3"], undefined);
+});
+
+test("Excel conditional formatting retains valid unique extension IDs with patched UUID", async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Marj");
+  sheet.addRows([["Marj"], [20], [30], [40]]);
+  for (const ref of ["A2:A3", "A4"]) {
+    sheet.addConditionalFormatting({ ref, rules: [{ type: "iconSet", iconSet: "3Stars", priority: 1,
+      cfvo: [{ type: "percent", value: 0 }, { type: "percent", value: 33 }, { type: "percent", value: 67 }] }] });
+  }
+  const buffer = await book.xlsx.writeBuffer();
+  const excelRequire = createRequire(require.resolve("exceljs"));
+  const zip = await excelRequire("unzipper").Open.buffer(Buffer.from(buffer));
+  const entry = zip.files.find((file: { path: string }) => file.path === "xl/worksheets/sheet1.xml");
+  assert.ok(entry);
+  const xml = (await entry.buffer()).toString("utf8");
+  const ids = [...xml.matchAll(/<x14:cfRule[^>]*id="(\{[^\"]+\})"/g)].map(match => match[1]);
+  assert.equal(ids.length, 2);
+  assert.equal(new Set(ids).size, 2);
+  for (const id of ids) assert.match(id, /^\{[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}\}$/i);
+  const restored = new ExcelJS.Workbook();
+  await restored.xlsx.load(buffer);
+  assert.equal(restored.getWorksheet("Marj")!.getCell("A3").value, 30);
+});
+
+test("Excel's patched UUID rejects undersized output buffers without partial writes", () => {
+  const excelRequire = createRequire(require.resolve("exceljs"));
+  const uuid = excelRequire("uuid");
+  for (const method of ["v3", "v5", "v6"]) {
+    const buffer = new Uint8Array(8).fill(170);
+    const before = buffer.slice();
+    assert.throws(() => method === "v6" ? uuid[method]({}, buffer, 4) : uuid[method]("test", uuid[method].DNS, buffer, 4), RangeError);
+    assert.deepEqual(buffer, before);
+  }
 });
 
 test("Prisma's patched merger preserves nested configuration and safely merges cycles", () => {
