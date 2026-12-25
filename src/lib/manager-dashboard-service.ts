@@ -13,7 +13,7 @@ export async function loadManagerDashboard(user: { role: string; permissions: Pe
   const { start, end } = appointmentDayRange(today);
   const [appointments, candidateGroups, summaries] = await Promise.all([
     hasPermission(user.role, "appointments", user.permissions) ? db.leadAppointment.findMany({
-      where: { appointmentDate: { gte: start, lt: end }, status: { not: "CANCELLED" }, OR: [{ lead: activeLeadWhere() }, { status: "COMPLETED" }] },
+      where: { appointmentDate: { gte: start, lt: end }, status: "SCHEDULED", lead: activeLeadWhere() },
       include: appointmentCardInclude, orderBy: [{ appointmentDate: "asc" }, { id: "asc" }],
     }).catch(error => { reportError("MANAGER_DASHBOARD_APPOINTMENTS", error); return null; }) : null,
     hasPermission(user.role, "candidates", user.permissions) ? db.franchiseCandidate.groupBy({

@@ -13,9 +13,10 @@ import { refreshMachineAlertsForUser } from "@/lib/machines/alert-service";
 import { defaultMachineAlerts } from "@/lib/machines/alert-domain";
 import { reportError } from "@/lib/error-reporting";
 import { MachineCostReport } from "@/components/machines/machine-cost-report";
+import { matchesMachineTechnicalGroup } from "@/lib/dashboard-drilldown";
 
 export const dynamic = "force-dynamic";
-type Params = { id?: string; q?: string; hotel?: string; city?: string; technicalStatus?: string; locationType?: string; costYear?: string };
+type Params = { id?: string; q?: string; hotel?: string; city?: string; technicalStatus?: string; technicalGroup?: string; locationType?: string; costYear?: string };
 const when = (value: Date | null) => value ? value.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) : "-";
 
 export default async function MachinesPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -32,7 +33,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     include: { currentBranch: { select: { city: true } }, activities: { orderBy: { createdAt: "desc" }, take: 1 }, faults: { where: { kind: "FAULT", ...(context.branchIds ? { branchIdAtFault: { in: context.branchIds } } : {}) }, select: { reportedAt: true }, orderBy: { reportedAt: "desc" } } }, orderBy: { assetCode: "asc" } });
   const rows = base.filter(machine => (!params.q || [machine.assetCode, machine.brand, machine.model, machine.name, machine.serialNumber ?? ""].join(" ").toLocaleLowerCase("tr-TR").includes(params.q.toLocaleLowerCase("tr-TR"))) &&
     (!params.hotel || machine.currentBranchId === params.hotel) && (!params.city || machine.currentBranch?.city === params.city) &&
-    (!params.technicalStatus || machine.technicalStatus === params.technicalStatus) && (!params.locationType || machine.currentLocationType === params.locationType));
+    (!params.technicalStatus || machine.technicalStatus === params.technicalStatus) && matchesMachineTechnicalGroup(machine.technicalStatus, params.technicalGroup) && (!params.locationType || machine.currentLocationType === params.locationType));
   const detail = params.id ? await prisma.machineAsset.findFirst({ where: { AND: [context.where, { id: params.id }] }, include: {
     placements: { where: context.branchIds ? { branchId: { in: context.branchIds } } : {}, orderBy: { startedAt: "desc" } },
     transfers: { where: context.access.scoped ? { id: { in: [] } } : {}, orderBy: { createdAt: "desc" } },
@@ -59,7 +60,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   const cards = [["Toplam Makine", metricBase.length, ""], ["Otellerde Bulunan", count("currentLocationType", "HOTEL"), "locationType=HOTEL"], ["Merkez Depodaki", count("currentLocationType", "WAREHOUSE"), "locationType=WAREHOUSE"],
     ["Arızalı", count("technicalStatus", "FAULTY"), "technicalStatus=FAULTY"], ["Teknik Serviste", count("currentLocationType", "SERVICE"), "locationType=SERVICE"], ["Transferde", count("currentLocationType", "IN_TRANSIT"), "locationType=IN_TRANSIT"], ["Çalışır Durumdaki", count("technicalStatus", "WORKING"), "technicalStatus=WORKING"]];
   const reportParams = new URLSearchParams();
-  for (const key of ["q", "hotel", "city", "technicalStatus", "locationType"] as const) if (params[key]) reportParams.set(key, params[key]!);
+  for (const key of ["q", "hotel", "city", "technicalStatus", "technicalGroup", "locationType"] as const) if (params[key]) reportParams.set(key, params[key]!);
   return <AppShell activeHref="/warehouse/machines" title="Konsinye Makineler" eyebrow="Iceberry demirbaş envanteri">
     <div className="space-y-5">
       <details><summary className="cursor-pointer py-2 font-semibold">Makine Bildirimleri ({notifications.filter(n => n.status === "UNREAD").length} okunmamış)</summary><MachineAlertControls />{alertWarning && <p role="status" className="text-sm text-red-700">{alertWarning}</p>}{!notifications.length && <p className="py-3 text-sm">Aktif makine bildirimi yok.</p>}{notifications.map(n => <div key={n.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm"><div><Link className="font-semibold underline" href={`?id=${encodeURIComponent(n.entityId!)}#machine-detail`}>{n.title}</Link><p>{n.message}</p></div>{n.status === "UNREAD" ? <MachineAlertControls id={n.id} /> : <span className="text-muted-foreground">Okundu</span>}</div>)}</details>
@@ -70,6 +71,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         <label className="grid gap-1 text-sm">Otel<select name="hotel" defaultValue={params.hotel} className="h-10 min-w-0 rounded-md border"><option value="">Tüm oteller</option>{options.hotels.map(h => <option key={h.id} value={h.id}>{h.branchName}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Şehir<select name="city" defaultValue={params.city} className="h-10 rounded-md border"><option value="">Tüm şehirler</option>{[...new Set(options.hotels.map(h => h.city))].sort().map(city => <option key={city}>{city}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Teknik durum<select name="technicalStatus" defaultValue={params.technicalStatus} className="h-10 rounded-md border"><option value="">Tüm durumlar</option>{Object.entries(technicalLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">Durum grubu<select name="technicalGroup" defaultValue={params.technicalGroup ?? ""} className="h-10 rounded-md border"><option value="">Tüm gruplar</option><option value="attention">Arızalı / tamirde</option><option value="unavailable">Devre dışı / emekli</option></select></label>
         <label className="grid gap-1 text-sm">Fiziksel konum<select name="locationType" defaultValue={params.locationType} className="h-10 rounded-md border"><option value="">Tüm konumlar</option>{Object.entries(locationLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <button className="self-end rounded-md bg-[#17201b] px-4 py-2 text-white">Filtrele</button><Link className="self-end p-2 underline" href="/warehouse/machines">Temizle</Link>
         <a className="self-end p-2 underline" href={`/warehouse/machines/export?${reportParams}`}>CSV Raporunu İndir</a>

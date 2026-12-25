@@ -17,7 +17,7 @@ import { HEALTH_CRITERIA, HEALTH_DATA_LABELS, HEALTH_V4_VERSION } from "@/lib/op
 import { evaluationBranchWhere, isEvaluationExcludedHotel } from "@/lib/branch-evaluation-eligibility";
 
 export const dynamic = "force-dynamic";
-type Params = { branchId?: string; month?: string; expectedRatio?: string };
+type Params = { branchId?: string; month?: string; expectedRatio?: string; rankingFilter?: string };
 const sourceKeys: Record<string, string> = {
   targetRevenue: "Hedef ciro", grossRevenue: "Gerçekleşen toplam ciro", currency: "Para birimi",
   dueCount: "Süresi dolan denetimler", approvedCount: "Onaylı denetimler", timelyCount: "Süresinde tamamlananlar", quality: "Ortalama kalite puanı", timelyRate: "Süresinde tamamlama oranı (%)",
@@ -55,7 +55,7 @@ export default async function HealthPreviewPage({ searchParams }: { searchParams
   return <AppShell activeHref="/operations" eyebrow="Şube yönetimi · Test modu" title="Şube Sağlık Puanı 4.0">
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"><p className="text-sm text-amber-900">Test modu: mevcut puanlar, sıralamalar ve görevler değişmez. Tedarik cezası kapalı.</p><Button asChild variant="outline"><Link href="/operations">Operasyona Dön</Link></Button></div>
-      <HealthRanking branches={branches} snapshots={rankingSnapshots.map(row => ({ ...row, evaluationMonth: row.evaluationMonth!, score: row.score?.toNumber() ?? null, coverage: row.coverage?.toNumber() ?? null, updatedAt: row.updatedAt.toISOString() }))} defaultYear={Number(month.slice(0, 4)) || currentYear} />
+      <HealthRanking key={`${month}:${params.rankingFilter ?? ""}`} branches={branches} snapshots={rankingSnapshots.map(row => ({ ...row, evaluationMonth: row.evaluationMonth!, score: row.score?.toNumber() ?? null, coverage: row.coverage?.toNumber() ?? null, updatedAt: row.updatedAt.toISOString() }))} defaultYear={Number(month.slice(0, 4)) || currentYear} defaultFilter={["scored", "waiting"].includes(params.rankingFilter ?? "") ? params.rankingFilter : ""} />
       <form className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 text-sm">Şube<select name="branchId" defaultValue={branchId} className="mt-1 block h-10 w-full max-w-md rounded-lg border bg-white px-3">{branches.map(branch => <option key={branch.id} value={branch.id}>{branch.branchName}</option>)}</select></label>
         <label className="text-sm">Değerlendirme dönemi<select name="month" defaultValue={month} className="mt-1 block h-10 rounded-lg border px-3"><option value="2026-11">Kasım 2026 · Aylık deneme</option>{Array.from({ length: Math.max(1, currentYear - 2027 + 2) }, (_, index) => 2027 + index).flatMap(year => ["Ocak–Şubat", "Mart–Nisan", "Mayıs–Haziran", "Temmuz–Ağustos", "Eylül–Ekim", "Kasım–Aralık"].map((label, index) => <option key={`${year}-${index}`} value={`${year}-${String(index * 2 + 1).padStart(2, "0")}`}>{label} {year}</option>))}</select></label>

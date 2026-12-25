@@ -1,6 +1,7 @@
 import { machineContext } from "@/lib/machines/service";
 import { prisma } from "@/lib/prisma";
 import { locationLabels, technicalLabels, transferLabels } from "@/lib/machines/domain";
+import { matchesMachineTechnicalGroup } from "@/lib/dashboard-drilldown";
 export const dynamic = "force-dynamic";
 function cell(value: unknown) {
   let text = String(value ?? "");
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
   if (history && access.scoped) return Response.json({ message: "Bu rapor merkez yönetimine açıktır." }, { status: 403 });
   const machines = (await prisma.machineAsset.findMany({ where, include: { currentBranch: { select: { city: true } }, transfers: { orderBy: { createdAt: "desc" } } }, orderBy: { assetCode: "asc" } })).filter(machine =>
     (!params.get("hotel") || machine.currentBranchId === params.get("hotel")) && (!params.get("city") || machine.currentBranch?.city === params.get("city")) &&
-    (!params.get("technicalStatus") || machine.technicalStatus === params.get("technicalStatus")) && (!params.get("locationType") || machine.currentLocationType === params.get("locationType")) &&
+    (!params.get("technicalStatus") || machine.technicalStatus === params.get("technicalStatus")) && matchesMachineTechnicalGroup(machine.technicalStatus, params.get("technicalGroup") ?? undefined) && (!params.get("locationType") || machine.currentLocationType === params.get("locationType")) &&
     (!params.get("q") || [machine.assetCode, machine.name, machine.brand, machine.model, machine.serialNumber ?? ""].join(" ").toLocaleLowerCase("tr-TR").includes(params.get("q")!.toLocaleLowerCase("tr-TR"))));
   const rows = history ? [["Makine Kodu", "Eski Konum", "Hedef Konum", "Durum", "Çıkış", "Teslim", "Gerekçe"],
     ...machines.flatMap(m => m.transfers.map(t => [m.assetCode, (t.fromLocation as { label: string }).label, (t.toLocation as { label: string }).label, transferLabels[t.status], t.dispatchedAt.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }), t.receivedAt?.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) ?? "", t.notes ?? ""]))] :

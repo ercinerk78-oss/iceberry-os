@@ -11,6 +11,9 @@ import { interviewToBranchConversion, isReportableLead, resolveReportCandidateId
 import { CLOSED_CANDIDATE_STATUSES } from "@/lib/active-records";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { ReportLeadDrilldown } from "@/components/report-lead-drilldown";
+import { reportDrilldownWhere } from "@/lib/dashboard-drilldown";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +41,16 @@ type MonthReportRow = {
   interviewToBranchRate: number | null;
 };
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ audit?: string }> }) {
-  await requirePermission("reports");
-  const auditRequested = (await searchParams).audit === "conversion";
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ audit?: string; month?: string; segment?: string }> }) {
+  const user = await requirePermission("reports");
+  const params = await searchParams;
+  const auditRequested = params.audit === "conversion";
   let conversionAudit: string | null = null;
 
   const now = new Date();
+  const drilldownWhere = reportDrilldownWhere(params.month ?? "", params.segment ?? "all", now);
+  const canReadLeadDetails = hasPermission(user.role, "leads", user.permissions);
+  const drilldownLeads = drilldownWhere && canReadLeadDetails ? await prisma.lead.findMany({ where: drilldownWhere, select: { id: true, fullName: true, phone: true, city: true, leadDate: true }, orderBy: [{ leadDate: "desc" }, { id: "asc" }] }).catch(error => { reportError("REPORTS_DRILLDOWN_FAILED", error); return null; }) : null;
   const currentPeriod = leadReportDateParts(now);
   const year = currentPeriod.year;
   const reportEnd = new Date(Date.UTC(year + 1, 0, 1, -3));
@@ -114,6 +121,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   return (
     <AppShell activeHref="/reports" eyebrow="Lead ve randevu analitiği" title="Raporlar">
+      {drilldownWhere ? canReadLeadDetails ? <ReportLeadDrilldown month={params.month!} segment={params.segment ?? "all"} leads={drilldownLeads} canOpenLead /> : <p role="alert" className="mb-4 text-sm text-amber-900">Başvuru kayıtlarını görüntülemek için Lead Havuzu yetkisi gerekir.</p> : params.month ? <p role="alert" className="mb-4 text-sm text-amber-900">Başvuru filtresi geçersiz. Dönemi ve sonucu kontrol edin.</p> : null}
       {conversionAudit ? <section className="mb-5 rounded-lg border bg-white p-4"><h2 className="font-semibold">Dönüşüm Kayıt Kontrolü</h2><pre className="mt-3 max-h-[70vh] overflow-auto whitespace-pre-wrap break-all text-xs">{conversionAudit}</pre></section> : null}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard title="Bu Yıl Toplam Başvuru" value={formatValue(totalLeads)} note="Hatalı form hariç" icon={MessageSquareText} />

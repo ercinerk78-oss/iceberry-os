@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-type Params = { q?: string; status?: string; supplierId?: string };
+type Params = { q?: string; status?: string; supplierId?: string; currency?: string; all?: string };
 
 export default async function PurchaseOrdersPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
@@ -21,6 +21,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       where: {
         status: params.status || { notIn: ["CLOSED", "CANCELLED", "RECEIVED"] },
         supplierId: params.supplierId || undefined,
+        currency: params.currency || undefined,
         OR: params.q
           ? [
               { orderNumber: { contains: params.q } },
@@ -41,7 +42,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
         },
       },
       orderBy: { createdAt: "desc" },
-      take: 150,
+      take: params.all === "1" ? undefined : 150,
     }),
   ]);
 
@@ -50,6 +51,8 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
       <div className="space-y-4">
         <div className="flex flex-wrap justify-between gap-3">
           <form className="flex flex-wrap gap-2 rounded-xl border bg-white p-4">
+            {params.all === "1" ? <input type="hidden" name="all" value="1" /> : null}
+            {params.currency ? <input type="hidden" name="currency" value={params.currency} /> : null}
             <input name="q" defaultValue={params.q} placeholder="PO no, tedarikçi veya referans ara" className="h-10 min-w-64 rounded-lg border px-3" />
             <select name="status" defaultValue={params.status} className="h-10 rounded-lg border px-3">
               <option value="">Tüm durumlar</option>
@@ -68,6 +71,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
             <Link href="/procurement/orders/archive">Arşiv</Link>
           </Button>
         </div>
+        <p className="text-sm text-[#526371]">Gösterilen sipariş: {orders.length}{params.currency ? ` · Para birimi: ${params.currency}` : ""} · <Link href="/procurement/orders" className="font-semibold underline">Filtreleri temizle</Link></p>
 
         <Card className="overflow-hidden shadow-none">
           <div className="overflow-x-auto">

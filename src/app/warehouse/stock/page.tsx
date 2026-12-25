@@ -12,12 +12,16 @@ import { requirePermission } from "@/lib/auth";
 import { hasPermissionWithOverrides } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { money } from "@/lib/warehouse";
+import { dashboardStockProducts, lowStockRow } from "@/lib/dashboard-drilldown";
 
 export const dynamic = "force-dynamic";
 
 const input = "h-10 rounded-lg border px-3";
 
-export default async function StockPage() {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ filter?: string; currency?: string }> }) {
+  const params = await searchParams;
+  const filter = params.filter === "low" ? "low" : "";
+  const currency = params.currency ?? "";
   const user = await requirePermission("warehouse");
   const canEditPrices = hasPermissionWithOverrides(user.role, "stock_manage", user.permissions);
   const [warehouses, categories, products, suppliers] = await Promise.all([
@@ -64,8 +68,9 @@ export default async function StockPage() {
     }),
   ]);
 
+  const displayedProducts = dashboardStockProducts(products, filter, currency).map(product => ({ ...product, stocks: filter === "low" ? product.stocks.filter(stock => lowStockRow(product, stock)) : product.stocks }));
   const totals = new Map<string, { purchase: number; sale: number }>();
-  for (const product of products) {
+  for (const product of displayedProducts) {
     const quantity = product.stocks.reduce((sum, stock) => sum + stock.quantity, 0);
     const total = totals.get(product.currency) ?? { purchase: 0, sale: 0 };
     total.purchase += quantity * product.purchasePrice;
@@ -114,7 +119,13 @@ export default async function StockPage() {
           </Card>
         </div>
 
-        <div className="rounded-xl border bg-white">
+        <div id="stock-list" className="scroll-mt-28 rounded-xl border bg-white">
+          <form className="flex flex-wrap items-end gap-3 border-b p-4">
+            <label className="text-sm font-semibold">Stok filtresi<select name="filter" defaultValue={filter} className="mt-1 block h-10 rounded-md border bg-white px-3"><option value="">Tüm aktif ürünler</option><option value="low">Minimum eşikte / altında</option></select></label>
+            <label className="text-sm font-semibold">Para birimi<select name="currency" defaultValue={currency} className="mt-1 block h-10 rounded-md border bg-white px-3"><option value="">Tümü</option>{[...new Set(products.map(product => product.currency))].sort().map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <Button>Filtrele</Button><Button asChild variant="outline"><Link href="/warehouse/stock#stock-list">Temizle</Link></Button>
+            <p className="pb-2 text-sm">Gösterilen ürün: {displayedProducts.length}</p>
+          </form>
           <div className="flex flex-col gap-1 border-b border-[#edf0e9] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-semibold text-[#17201b]">Aktif Ürün Listesi</h2>
@@ -137,12 +148,12 @@ export default async function StockPage() {
               </tr>
             </thead>
             <tbody>
-              {products.flatMap((product) =>
+              {displayedProducts.flatMap((product) =>
                 product.stocks.length
                   ? product.stocks.map((stock) => (
                       <tr
                         key={stock.id}
-                        className={`border-t ${product.minimumStockLevel > 0 && stock.availableQuantity <= product.minimumStockLevel ? "bg-rose-50" : ""}`}
+                        className={`border-t ${lowStockRow(product, stock) ? "bg-rose-50" : ""}`}
                       >
                         <td className="p-3 font-semibold">
                           {product.name}
@@ -153,7 +164,7 @@ export default async function StockPage() {
                         <td className="p-3 font-semibold">{stock.availableQuantity}</td>
                         <td className="p-3">
                           <MinimumStockForm product={product} />
-                          {product.minimumStockLevel > 0 && stock.availableQuantity <= product.minimumStockLevel ? <p className="mt-1 text-xs font-semibold text-rose-700">Minimum stok uyarısı</p> : null}
+                          {lowStockRow(product, stock) ? <p className="mt-1 text-xs font-semibold text-rose-700">Minimum stok uyarısı</p> : null}
                         </td>
                         <td className="p-3">{money(product.purchasePrice, product.currency)}</td>
                         <td className="p-3">{money(stock.quantity * product.purchasePrice, product.currency)}</td>
@@ -186,6 +197,7 @@ export default async function StockPage() {
                       </tr>,
                     ],
               )}
+              {!displayedProducts.length ? <tr><td colSpan={12} className="p-6 text-center">Filtreye uygun ürün bulunamadı.</td></tr> : null}
             </tbody>
             <tfoot className="border-t bg-[#f1f4ef] font-semibold">
               {Array.from(totals, ([currency, total]) => (

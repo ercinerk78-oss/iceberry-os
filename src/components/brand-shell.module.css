@@ -80,16 +80,16 @@
 .footer span:last-child { color: #ff78a3; }
 
 .dashboard section > div.grid > a,
-.dashboard section[aria-label="Yönetim kısayolları"] > a {
+.dashboard section[aria-label="Yönetim kısayolları"] > [data-dashboard-summary] {
   border-top: 3px solid #0098d3;
 }
 
 .dashboard section > div.grid > a:nth-child(even),
-.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) {
+.dashboard section[aria-label="Yönetim kısayolları"] > [data-dashboard-summary]:nth-child(even) {
   border-top-color: #ed145b;
 }
 
-.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) [data-dashboard-icon] {
+.dashboard section[aria-label="Yönetim kısayolları"] > [data-dashboard-summary]:nth-child(even) [data-dashboard-icon] {
   background: #fff0f5;
   color: #c7104c;
 }

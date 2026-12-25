@@ -23,6 +23,7 @@ test("lead summary counts unique leads in the Istanbul month and excludes invali
   const result = await loadManagerDashboardSummaries(user(["reports"]), "2026-12-25", db, now);
   assert.equal(metric(result.reports, "Gelen başvuru")?.value, "10");
   assert.equal(metric(result.reports, "Görüşülen lead")?.value, "4");
+  assert.equal(metric(result.reports, "Görüşülen lead")?.href, "/reports?month=2026-12&segment=completed#report-leads");
   assert.match(JSON.stringify(queries[0]), /2026-11-30T21:00:00.000Z/);
   assert.match(JSON.stringify(queries[0]), /2026-12-31T21:00:00.000Z/);
   assert.match(JSON.stringify(queries[0]), /INVALID_FORM/);
@@ -42,6 +43,7 @@ test("machine summary accounts for all technical statuses", async () => {
   assert.equal(metric(result.machines, "Toplam makine")?.value, "16");
   assert.equal(metric(result.machines, "Arızalı / tamirde")?.value, "5");
   assert.equal(metric(result.machines, "Arızalı / tamirde")?.warning, true);
+  assert.equal(metric(result.machines, "Arızalı / tamirde")?.href, "/warehouse/machines?technicalGroup=attention");
 });
 
 test("health summary uses latest revision and coverage rules, excludes hotels and labels test results", async () => {
@@ -63,6 +65,7 @@ test("health summary uses latest revision and coverage rules, excludes hotels an
   assert.equal(metric(result.health, "Puanı oluşan şube")?.value, "1");
   assert.equal(metric(result.health, "Veri / puan bekleyen")?.value, "1");
   assert.match(result.health!.period, /Test/);
+  assert.equal(metric(result.health, "Veri / puan bekleyen")?.href, "/operations/health?month=2026-11&rankingFilter=waiting#health-ranking");
   assert.doesNotMatch(query, /"hotel"/);
 });
 
@@ -80,6 +83,7 @@ test("revenues use the previous completed month including January rollover and n
   assert.match(metric(result.revenues, "Toplam ciro · TRY")!.value, /500\.000/);
   assert.match(metric(result.revenues, "Toplam ciro · EUR")!.value, /1\.000/);
   assert.match(result.revenues!.period, /Aralık 2026/);
+  assert.match(metric(result.revenues, "Toplam ciro · EUR")!.href!, /year=2026&month=12&filter=entered&all=1&currency=EUR/);
 });
 
 test("purchase summary excludes closed orders and separates total order amounts from remaining debts", async () => {
@@ -95,6 +99,7 @@ test("purchase summary excludes closed orders and separates total order amounts 
   assert.equal(metric(result.purchases, "Kısmi teslimat")?.value, "1");
   assert.match(metric(result.purchases, "Sipariş toplamı · TRY")!.value, /1\.500/);
   assert.match(result.purchases!.note!, /Kalan borç/);
+  assert.equal(metric(result.purchases, "Taslak")?.href, "/procurement/orders?status=DRAFT&all=1");
 });
 
 test("stock uses physical quantities for valuation and per-warehouse available stock for threshold warnings", async () => {
@@ -109,6 +114,7 @@ test("stock uses physical quantities for valuation and per-warehouse available s
   assert.match(metric(result.stock, "Satıştan değer · TRY")!.value, /600/);
   assert.match(metric(result.stock, "Satıştan değer · EUR")!.value, /6/);
   assert.match(result.stock!.note!, /1 stoklu üründe/);
+  assert.equal(metric(result.stock, "Minimum eşikte / altında")?.href, "/warehouse/stock?filter=low#stock-list");
 });
 
 test("summary failures are isolated and never reported as a false zero", async () => {

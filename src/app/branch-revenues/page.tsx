@@ -14,10 +14,10 @@ import { accessibleBranchIds } from "@/lib/branch-access";
 import { visibleMainBranchConceptWhere, withNonHotelMainBranchWhere } from "@/lib/branch-visibility";
 import {
   REVENUE_STATUS_LABELS,
+  REVENUE_CURRENCIES,
   VISIBLE_REVENUE_STATUSES,
   formatMoney,
   formatPercent,
-  monthPeriod,
   percentChange,
   previousMonth,
   realizationRate,
@@ -63,10 +63,9 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
   const concept = get(params, "concept");
   const status = get(params, "status");
   const filter = get(params, "filter");
+  const currency = REVENUE_CURRENCIES.find(value => value === get(params, "currency")) ?? "";
   const branchIds = await accessibleBranchIds();
-  const { periodStart } = monthPeriod(year, month);
   const prev = previousMonth(year, month);
-  const prevPeriod = monthPeriod(prev.year, prev.month);
   const branchAnd: Prisma.BranchWhereInput[] = [];
   if (q) branchAnd.push({ OR: [{ branchName: { contains: q } }, { city: { contains: q } }] });
   if (concept) branchAnd.push({ OR: [{ conceptId: concept }, { concept }] });
@@ -89,18 +88,18 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
         status: true,
       },
       orderBy: { branchName: "asc" },
-      take: 200,
+      take: get(params, "all") === "1" ? undefined : 200,
     }),
     safeFindBranchRevenueRecords({
-      where: { periodType: "MONTHLY", periodStart, branch: branchWhere },
+      where: { periodType: "MONTHLY", year, month, branch: branchWhere, ...(currency ? { currency } : {}) },
       include: { enteredBy: { select: { name: true } } },
     }),
     safeFindBranchRevenueRecords({
-      where: { periodType: "MONTHLY", periodStart: prevPeriod.periodStart, branch: branchWhere },
+      where: { periodType: "MONTHLY", year: prev.year, month: prev.month, branch: branchWhere, ...(currency ? { currency } : {}) },
       include: { enteredBy: { select: { name: true } } },
     }),
     safeFindBranchRevenueRecords({
-      where: { periodType: "MONTHLY", year, branch: branchWhere, status: { in: visibleRevenueStatuses } },
+      where: { periodType: "MONTHLY", year, branch: branchWhere, status: { in: visibleRevenueStatuses }, ...(currency ? { currency } : {}) },
       include: { enteredBy: { select: { name: true } } },
       orderBy: { periodStart: "asc" },
     }),
@@ -121,6 +120,8 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
     return { branch, current, previous, actual, previousActual, change, changeRate: percentChange(actual, previousActual), targetRate };
   }).filter((row) => {
     const hasCurrentRevenue = hasVisibleCurrentRevenue(row);
+    if (filter === "entered") return hasCurrentRevenue;
+    if (filter === "target-entered") return hasCurrentRevenue && (row.current?.targetRevenue ?? 0) > 0;
     if (filter === "missing") return !hasCurrentRevenue;
     if (filter === "target-met") return hasCurrentRevenue && row.targetRate != null && row.targetRate >= 100;
     if (filter === "target-missed") return hasCurrentRevenue && row.current?.targetRevenue && (row.targetRate ?? 0) < 100;
@@ -156,6 +157,7 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
       <div className="space-y-5">
         <Card className="p-4 shadow-none">
           <form className="grid gap-3 md:grid-cols-3 xl:grid-cols-8">
+            {get(params, "all") === "1" ? <input type="hidden" name="all" value="1" /> : null}
             <label className="relative md:col-span-2">
               <Search className="absolute left-3 top-3 size-4" />
               <input name="q" defaultValue={q} placeholder="Şube, kod veya şehir ara" className="h-10 w-full rounded-lg border pl-9 pr-3" />
@@ -167,7 +169,8 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
             <Select name="city" current={city} first="Tüm şehirler" options={cities.map((item) => [item.city, item.city])} />
             <Select name="concept" current={concept} first="Tüm konseptler" options={concepts.map((item) => [item.id, item.name])} />
             <Select name="status" current={status} first="Tüm durumlar" options={Object.entries(BRANCH_STATUSES)} />
-            <Select name="filter" current={filter} first="Performans filtresi" options={[["missing", "Veri girişi eksik"], ["target-met", "Hedefe ulaşan"], ["target-missed", "Hedef altında"], ["increased", "Ciro artan"], ["decreased", "Ciro düşen"]]} />
+            <Select name="filter" current={filter} first="Performans filtresi" options={[["entered", "Cirosu girilen"], ["target-entered", "Hedefi girilen"], ["missing", "Veri girişi eksik"], ["target-met", "Hedefe ulaşan"], ["target-missed", "Hedef altında"], ["increased", "Ciro artan"], ["decreased", "Ciro düşen"]]} />
+            <Select name="currency" current={currency} first="Tüm para birimleri" options={REVENUE_CURRENCIES.map(value => [value, value])} />
             <div className="flex gap-2 md:col-span-3 xl:col-span-8">
               <Button>Filtrele</Button>
               <Button asChild type="button" variant="outline"><Link href="/branch-revenues">Temizle</Link></Button>
@@ -214,7 +217,7 @@ export default async function BranchRevenuesPage({ searchParams }: { searchParam
           </CardContent>
         </Card>
 
-        <RevenueTable rows={rows} branches={branches} />
+        <section id="revenue-list" className="scroll-mt-28"><p className="mb-3 text-sm">Gösterilen şube: {rows.length}</p><RevenueTable rows={rows} branches={branches} /></section>
       </div>
     </AppShell>
   );

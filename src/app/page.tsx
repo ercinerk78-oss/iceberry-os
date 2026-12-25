@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, CalendarClock, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AppointmentCard } from "@/components/appointments/appointment-card";
 import { DashboardRefresh } from "@/components/dashboard-refresh";
 import { ManagerSummaryCard } from "@/components/manager-summary-card";
+import { DashboardExchangeRates } from "@/components/dashboard-exchange-rates";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { hasPermission, homeForRole } from "@/lib/permissions";
@@ -23,6 +25,7 @@ export default async function Home() {
   const todayLabel = new Intl.DateTimeFormat("tr-TR", { dateStyle: "full", timeZone: "Europe/Istanbul" }).format(new Date(`${data.today}T12:00:00+03:00`));
   return <AppShell activeHref="/dashboard" eyebrow="Genel Müdür" title="Kontrol Paneli" action={<DashboardRefresh />}>
     <div className={`${styles.dashboard} min-w-0 space-y-8`}>
+      <Suspense fallback={<p role="status" className="text-xs text-[#526371]">Döviz kurları yükleniyor…</p>}><DashboardExchangeRates /></Suspense>
       {links.some(link => link.id === "appointments") ? <section aria-labelledby="dashboard-appointments" className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7ed] pb-4">
           <div><h2 id="dashboard-appointments" className="flex items-center gap-2 text-lg font-semibold"><CalendarClock className="size-5 text-[#0077ac]" />Randevular</h2><p className="mt-1 text-sm text-[#526371]">Bugünkü randevular · {todayLabel}{data.appointments ? ` · ${number.format(data.appointments.length)} randevu` : ""}</p></div>

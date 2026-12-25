@@ -59,7 +59,7 @@ test("dashboard loader denies unauthorized roles before queries and respects mod
 });
 
 test("today is filtered in Istanbul before any row limit and active candidates are scoped", async () => {
-  type AppointmentQuery = { where: { appointmentDate: { gte: Date; lt: Date }; status: { not: string }; OR: { status?: string }[] }; take?: number };
+  type AppointmentQuery = { where: { appointmentDate: { gte: Date; lt: Date }; status: string; lead: unknown }; take?: number };
   let appointmentQuery = {} as AppointmentQuery;
   let candidateQuery = {} as { where: unknown };
   const db = {
@@ -70,8 +70,8 @@ test("today is filtered in Istanbul before any row limit and active candidates a
   assert.equal(result.today, "2026-12-25");
   assert.equal(appointmentQuery.where.appointmentDate.gte.toISOString(), "2026-12-24T21:00:00.000Z");
   assert.equal(appointmentQuery.where.appointmentDate.lt.toISOString(), "2026-12-25T21:00:00.000Z");
-  assert.equal(appointmentQuery.where.status.not, "CANCELLED");
-  assert.ok(appointmentQuery.where.OR.some(clause => clause.status === "COMPLETED"));
+  assert.equal(appointmentQuery.where.status, "SCHEDULED");
+  assert.match(JSON.stringify(appointmentQuery.where.lead), /convertedCandidateId/);
   assert.equal(appointmentQuery.take, undefined);
   assert.match(JSON.stringify(candidateQuery.where), /archivedAt/);
   assert.match(JSON.stringify(candidateQuery.where), /openingProjects/);
