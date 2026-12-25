@@ -30,7 +30,7 @@ test("official existing logo is local and manager dashboard keeps its module lin
   assert.match(logo, /alt="Iceberry"/);
   const dashboard = readFileSync("src/app/page.tsx", "utf8");
   assert.match(dashboard, /managerDashboardLinks/);
-  assert.match(dashboard, /href=\{link.href\}/);
+  assert.match(dashboard, /ManagerSummaryCard/);
   assert.match(dashboard, /AppointmentCard/);
   assert.match(dashboard, /styles.dashboard/);
   const styles = readFileSync("src/components/brand-shell.module.css", "utf8");

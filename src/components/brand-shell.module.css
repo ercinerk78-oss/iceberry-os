@@ -89,7 +89,7 @@
   border-top-color: #ed145b;
 }
 
-.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) > span {
+.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) [data-dashboard-icon] {
   background: #fff0f5;
   color: #c7104c;
 }
