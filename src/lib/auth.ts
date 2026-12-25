@@ -8,7 +8,7 @@ import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/se
 import { authSecret } from "@/lib/auth-secret";
 import { matchesSessionCredentials, sessionCredentialTag } from "@/lib/session-credentials";
 import { sessionVersionMatches } from "@/lib/session-version";
-import { canManageOrderShortages, userOrderPermissions } from "@/lib/order-access";
+import { canApproveCentralOrders, canManageOrderShortages, userOrderPermissions } from "@/lib/order-access";
 
 export const currentUser = cache(async () => {
   const secret = authSecret();
@@ -59,6 +59,12 @@ export async function requireUser() {
 export async function requireOrderShortagePermission() {
   const user = await requireUser();
   if (!canManageOrderShortages(user.role, user.permissions)) throw new Error("Eksik sevk yönetimi için yetkiniz bulunmuyor.");
+  return user;
+}
+
+export async function requireCentralOrderMutationPermission() {
+  const user = await requireUser();
+  if (!canApproveCentralOrders(user.role, user.permissions)) throw new Error("Bu işlem yalnız Genel Müdür ve Operasyon Müdürü tarafından yapılabilir.");
   return user;
 }
 

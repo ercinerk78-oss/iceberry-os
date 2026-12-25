@@ -63,10 +63,10 @@ test("request guard admits limited central pages but denies unrelated privileged
   }
 });
 
-test("shortage actions use the limited guard while approval, cancel and prices keep full server authorization", () => {
+test("shortage mutations require central managers while detail access stays separate", () => {
   const source = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
   for (const file of ["../app/orders/admin/shortage-actions.ts", "../app/orders/admin/substitution-actions.ts"]) {
-    assert.match(source(file), /await requireOrderShortagePermission\(\)/);
+    assert.match(source(file), /await requireCentralOrderMutationPermission\(\)/);
   }
   assert.match(source("../app/orders/actions.ts"), /requirePermission\(command === "invoice" \? "invoice" : command === "ship" \? "shipment_manage" : "order_admin"\)/);
   assert.match(source("../app/orders/admin/price-actions.ts"), /await requirePermission\("order_admin"\)/);

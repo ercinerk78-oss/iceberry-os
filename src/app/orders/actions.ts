@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 
-import { audit, requirePermission } from "@/lib/auth";
+import { audit, requireCentralOrderMutationPermission, requirePermission } from "@/lib/auth";
 import {
   approveOrder,
   changeOrderStatus,
@@ -76,6 +76,7 @@ export async function submitOrder(_: ActionResult, formData: FormData): Promise<
 }
 
 export async function orderCommand(id: string, command: string, formData?: FormData) {
+  if (["approve", "reject", "cancel"].includes(command)) await requireCentralOrderMutationPermission();
   const user = await requirePermission(command === "invoice" ? "invoice" : command === "ship" ? "shipment_manage" : "order_admin");
   const current = await prisma.franchiseOrder.findUnique({ where: { id }, select: { status: true } });
   if (current && ["DRAFT", "DRAFT_CANCELLED"].includes(current.status)) throw new Error("Taslak önce depo tarafından onaylanıp merkeze gönderilmelidir.");

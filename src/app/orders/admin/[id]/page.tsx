@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireOrderShortagePermission } from "@/lib/auth";
-import { hasPermissionWithOverrides } from "@/lib/permissions";
+import { canApproveCentralOrders } from "@/lib/order-access";
 import { priceEditBlockReason } from "@/lib/order-pricing";
 import { OrderPriceEditor } from "@/components/orders/order-price-editor";
 import { orderShortageState } from "@/lib/order-shortage-tracking";
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrderAdminDetail({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireOrderShortagePermission();
-  const canAdmin = hasPermissionWithOverrides(user.role, "order_admin", user.permissions);
+  const canAdmin = canApproveCentralOrders(user.role, user.permissions);
   const { id } = await params;
   const order = await prisma.franchiseOrder.findUnique({
     where: { id, status: { notIn: ["DRAFT", "DRAFT_CANCELLED"] } },
@@ -137,8 +137,8 @@ export default async function OrderAdminDetail({ params }: { params: Promise<{ i
                 <div key={item.id} className={`flex flex-wrap justify-between gap-3 rounded-lg border p-3 ${orderShortageState(item) === "open" ? "border-rose-500 bg-rose-50 text-rose-800" : orderShortageState(item) === "completed" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : ""}`}>
                   <div>
                     <b>{item.productName}</b>
-                    {orderShortageState(item) !== "open" && item.sourceSubstitutions.some(plan => plan.status === "WAITING") ? <ShortageSubstitutionPanel orderId={order.id} itemId={item.id} /> : null}
-                    {orderShortageState(item) === "completed" ? <p className="text-sm font-semibold">{item.sourceSubstitutions.some(plan => plan.status === "COMPLETED") ? "Muadil ürünle tamamlandı" : "Eksik Sevk Tamamlandı"}</p> : orderShortageState(item) === "open" ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} hasPendingSubstitution={item.sourceSubstitutions.some(plan => plan.status === "WAITING")} /> : null}
+                    {canAdmin && orderShortageState(item) !== "open" && item.sourceSubstitutions.some(plan => plan.status === "WAITING") ? <ShortageSubstitutionPanel orderId={order.id} itemId={item.id} /> : null}
+                    {orderShortageState(item) === "completed" ? <p className="text-sm font-semibold">{item.sourceSubstitutions.some(plan => plan.status === "COMPLETED") ? "Muadil ürünle tamamlandı" : "Eksik Sevk Tamamlandı"}</p> : canAdmin && orderShortageState(item) === "open" ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} hasPendingSubstitution={item.sourceSubstitutions.some(plan => plan.status === "WAITING")} /> : null}
                     {item.sourceSubstitutions.map(plan => <div key={plan.id} className="mt-2 max-w-lg border-l-2 border-amber-400 pl-3 text-sm text-gray-950"><b>{plan.status === "COMPLETED" ? "Muadil ürünle tamamlandı" : plan.status === "CANCELLED" ? "Muadil bağlantısı iptal edildi" : "Muadil sevki bekleniyor"}</b><p>{plan.sourceQuantity} {item.unit} yerine {plan.replacementQuantity} {plan.replacementItem.unit} {plan.replacementItem.productName} · <Link className="underline" href={`/orders/admin/${plan.replacementItem.order.id}`}>{plan.replacementItem.order.orderNumber}</Link></p><p className="whitespace-pre-wrap break-words">{plan.note}</p></div>)}
                     {item.manualShortShipment ? <p className="text-sm font-bold">Sipariş: {item.quantity} {item.unit} · Bildirilen eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit} · Sevke planlanan: {plannedShipmentQuantity(item.quantity, item.manualMissingQuantity) ?? "Belirtilmedi"} {item.unit}</p> : null}
                     <p className="text-sm">Fiilî sevk: {item.shippedQuantity} {item.unit}</p>

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { containsInsensitive } from "@/lib/search";
 import { ORDER_STATUSES, warehouseLabel } from "@/lib/warehouse";
 import { requireOrderShortagePermission } from "@/lib/auth";
-import { hasPermissionWithOverrides } from "@/lib/permissions";
+import { canApproveCentralOrders } from "@/lib/order-access";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export default async function AdminOrders({
 }) {
   const params = await searchParams;
   const user = await requireOrderShortagePermission();
-  const canApprove = hasPermissionWithOverrides(user.role, "order_admin", user.permissions);
+  const canApprove = canApproveCentralOrders(user.role, user.permissions);
   const orders = await prisma.franchiseOrder.findMany({
     where: {
       status: params.status && !["DRAFT", "DRAFT_CANCELLED"].includes(params.status) ? params.status : { notIn: ["DRAFT", "DRAFT_CANCELLED"] },

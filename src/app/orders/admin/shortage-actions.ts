@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireOrderShortagePermission } from "@/lib/auth";
+import { requireCentralOrderMutationPermission } from "@/lib/auth";
 import { completeOrderShortage, ShortageTrackingError } from "@/lib/order-shortage-tracking-service";
 import { reportError } from "@/lib/error-reporting";
 
 export async function finishOrderShortage(raw: unknown): Promise<{ ok: boolean; message: string }> {
-  const user = await requireOrderShortagePermission();
+  const user = await requireCentralOrderMutationPermission();
   const parsed = z.object({ orderId: z.string().min(1).max(100), itemId: z.string().min(1).max(100), confirmed: z.literal(true) }).strict().safeParse(raw);
   if (!parsed.success) return { ok: false, message: "Eksik sevk tamamlama onayı eksik." };
   try {

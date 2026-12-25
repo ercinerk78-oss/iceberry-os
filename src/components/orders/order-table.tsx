@@ -58,7 +58,7 @@ export function OrderTable({ orders, admin = false, canApprove = admin }: { orde
                 {order.items.filter((item) => orderShortageState(item) !== "none").map((item,index) => (
                   <div key={item.id ?? index} className={`mt-1 max-w-sm text-sm font-semibold ${orderShortageState(item) === "open" ? "text-rose-700" : "text-emerald-700"}`}>
                     {item.productName ?? "Ürün"} · Sipariş: {item.quantity} · Eksik: {item.manualMissingQuantity ?? "Belirtilmedi"} {item.unit ?? ""}
-                    {orderShortageState(item) === "completed" ? <p>{item.sourceSubstitutions?.some(plan => plan.status === "COMPLETED") ? "Muadil ürünle tamamlandı" : "Eksik Sevk Tamamlandı"}</p> : orderShortageState(item) === "cancelled" ? <p>Eksik sevk iptal edildi</p> : admin && item.id ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} hasPendingSubstitution={item.sourceSubstitutions?.some(plan => plan.status === "WAITING")} /> : null}
+                    {orderShortageState(item) === "completed" ? <p>{item.sourceSubstitutions?.some(plan => plan.status === "COMPLETED") ? "Muadil ürünle tamamlandı" : "Eksik Sevk Tamamlandı"}</p> : orderShortageState(item) === "cancelled" ? <p>Eksik sevk iptal edildi</p> : admin && canApprove && item.id ? <CompleteOrderShortageButton orderId={order.id} itemId={item.id} hasPendingSubstitution={item.sourceSubstitutions?.some(plan => plan.status === "WAITING")} /> : null}
                   </div>
                 ))}
               </td>

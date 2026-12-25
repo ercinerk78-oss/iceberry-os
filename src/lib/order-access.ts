@@ -21,3 +21,8 @@ export function canManageOrderShortages(role: string, permissions?: readonly Per
   return hasPermissionWithOverrides(role, "order_admin", permissions)
     || hasPermissionWithOverrides(role, "order_shortages", permissions);
 }
+
+export function canApproveCentralOrders(role: string, permissions?: readonly Permission[] | null) {
+  return ["GENERAL_MANAGER", "OPERATIONS_MANAGER"].includes(role)
+    && hasPermissionWithOverrides(role, "order_admin", permissions);
+}
