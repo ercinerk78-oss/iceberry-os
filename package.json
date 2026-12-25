@@ -43,7 +43,8 @@
       "zod": "4.6.7"
     },
     "@prisma/config": {
-      "effect": "3.22.6"
+      "effect": "3.22.6",
+      "deepmerge-ts": "8.0.0"
     },
     "exceljs": {
       "unzipper": "0.12.5"

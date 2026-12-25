@@ -13,6 +13,7 @@ Scoped npm overrides keep the application's direct dependencies unchanged:
 | zod | 4.1.11 | 4.6.7 | Vercel CLI config helper only |
 | effect | 3.18.4 | 3.22.6 | Prisma config helper only |
 | unzipper | 0.10.14 | 0.12.5 | ExcelJS only |
+| deepmerge-ts | 7.1.5 | 8.0.0 | Prisma config helper only |
 
 The unzipper override is outside ExcelJS's original 0.10.x range. Its Parse
 interface is exercised by a real ExcelJS streaming-writer/reader regression test
@@ -34,25 +35,27 @@ uses Workbook.xlsx.load. It is not reported as fixed by this maintenance change.
 ## Audit Results
 
 Before: 12 affected-package entries (10 high, 2 moderate).
-After: 5 affected-package entries (3 high, 2 moderate).
+After initial maintenance: 5 affected-package entries (3 high, 2 moderate).
+After scoped Prisma helper maintenance: 2 moderate entries; zero high entries.
 These are dependency-chain entries, not twelve or five distinct vulnerabilities.
 No advisory has been suppressed and no audit exception hides remaining findings.
 
 ## Remaining Findings
 
-### deepmerge-ts / Prisma config / Prisma: High
+### Resolved: deepmerge-ts / Prisma config / Prisma
 
 - Advisory: https://github.com/advisories/GHSA-ggr8-5vv4-36mx
-- Installed helper: deepmerge-ts 7.1.5; the patched major is 8.
+- Installed helper: deepmerge-ts 8.0.0, pinned only for @prisma/config.
 - Prisma and its client remain 6.19.0. The automatic suggestion to move Prisma to
   8 is not a compatible maintenance patch and has not been applied.
 - Observed use is Prisma configuration merging during CLI/build operations.
   prisma.config.ts is repository-controlled and uses environment strings, not
   objects supplied through application requests. This limits observed exposure;
-  it does not make the dependency vulnerability fixed.
-- Follow-up: separately validate a supported Prisma patch/backport or a scoped
-  deepmerge-ts major upgrade, including migration configuration and generated
-  client compatibility, before publishing that change.
+  the patched helper now also handles recursive object graphs safely.
+- Regression checks cover nested merging, arrays, cyclic references and loading
+  the real project configuration with placeholder database URLs. Schema
+  validation, Prisma 6.19.0 client generation and production build remain release
+  gates. No Prisma major update, schema change or new migration is introduced.
 
 ### uuid / ExcelJS: Moderate
 
@@ -73,7 +76,7 @@ does not by itself prove production storage credentials or database connectivity
 
 Verified locally:
 
-- 462 tests passed, including Excel import/export and private storage checks.
+- 464 tests passed, including Prisma config, Excel import/export and private storage checks.
 - Prisma schema validation passed using a non-production placeholder URL; no
   database connection or mutation was needed.
 - Production build and its TypeScript check passed.

@@ -7,6 +7,7 @@ import { PassThrough, Readable } from "node:stream";
 import ExcelJS from "exceljs";
 import * as blob from "@vercel/blob";
 import * as blobClient from "@vercel/blob/client";
+import { loadConfigFromFile } from "@prisma/config";
 
 const require = createRequire(new URL("../../package.json", import.meta.url));
 function installedVersion(loader: NodeJS.Require, name: string) {
@@ -24,7 +25,7 @@ function installedVersion(loader: NodeJS.Require, name: string) {
 
 test("security overrides resolve patched helpers without replacing the main database, storage or Excel APIs", () => {
   const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
-  const patched = { semver: new Set(["6.3.2", "7.8.6"]), effect: new Set(["3.22.6"]), zod: new Set(["4.6.7"]), unzipper: new Set(["0.12.5"]) };
+  const patched = { semver: new Set(["6.3.2", "7.8.6"]), effect: new Set(["3.22.6"]), zod: new Set(["4.6.7"]), unzipper: new Set(["0.12.5"]), "deepmerge-ts": new Set(["8.0.0"]) };
   for (const [path, record] of Object.entries(lock.packages) as [string, { version?: string }][]) {
     const name = path.split("/node_modules/").at(-1)?.replace(/^node_modules\//, "");
     if (name && name in patched) assert.ok(patched[name as keyof typeof patched].has(record.version!), `${path}: ${record.version}`);
@@ -34,6 +35,7 @@ test("security overrides resolve patched helpers without replacing the main data
   const oidcRequire = createRequire(require.resolve("@vercel/oidc"));
   const cliRequire = createRequire(oidcRequire.resolve("@vercel/cli-config"));
   assert.equal(installedVersion(configRequire, "effect"), "3.22.6");
+  assert.equal(installedVersion(configRequire, "deepmerge-ts"), "8.0.0");
   assert.equal(installedVersion(excelRequire, "unzipper"), "0.12.5");
   assert.equal(installedVersion(cliRequire, "zod"), "4.6.7");
   assert.equal(lock.packages["node_modules/prisma"].version, "6.19.0");
@@ -42,6 +44,43 @@ test("security overrides resolve patched helpers without replacing the main data
   assert.equal(installedVersion(require, "exceljs"), "4.4.0");
   assert.match(readFileSync("next.config.ts", "utf8"), /serverExternalPackages: \["unzipper"\]/);
   assert.equal(lock.packages["node_modules/@aws-sdk/client-s3"], undefined);
+});
+
+test("Prisma's patched merger preserves nested configuration and safely merges cycles", () => {
+  const configRequire = createRequire(require.resolve("@prisma/config"));
+  const { deepmerge } = configRequire("deepmerge-ts");
+  assert.deepEqual(deepmerge({ migrations: { path: "prisma/migrations" }, flags: [1] }, { migrations: { seed: "tsx prisma/seed.ts" }, flags: [2] }), {
+    migrations: { path: "prisma/migrations", seed: "tsx prisma/seed.ts" }, flags: [1, 2],
+  });
+  const left: { self?: unknown } = {};
+  const right: { self?: unknown } = {};
+  left.self = left;
+  right.self = right;
+  const merged = deepmerge(left, right);
+  assert.equal(merged.self, merged);
+});
+
+test("Prisma loads the real project configuration without connecting to a database", async () => {
+  const keys = ["DATABASE_URL", "DIRECT_URL", "DATABASE_DIRECT_URL"] as const;
+  const previous = keys.map(key => process.env[key]);
+  try {
+    process.env.DATABASE_URL = "postgresql://validation:validation@127.0.0.1:1/validation";
+    process.env.DIRECT_URL = process.env.DATABASE_URL;
+    delete process.env.DATABASE_DIRECT_URL;
+    const result = await loadConfigFromFile({ configRoot: process.cwd() });
+    assert.equal(result.error, undefined);
+    assert.ok(result.config);
+    assert.match(result.config.schema!, /prisma[\\/]schema\.prisma$/);
+    assert.match(result.config.migrations!.path!, /prisma[\\/]migrations$/);
+    assert.equal(result.config.migrations!.seed, "tsx prisma/seed.ts");
+    // Prisma 6 resolves URLs from the schema when no engine is explicitly set.
+    assert.equal(result.config.engine, undefined);
+  } finally {
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    });
+  }
 });
 
 test("Excel buffer roundtrip preserves Turkish names, leading-zero SKU, prices, formula and formatting", async () => {
