@@ -2,7 +2,7 @@
 
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { audit, requirePermission } from "@/lib/auth";
+import { audit, requireCentralOrderMutationPermission } from "@/lib/auth";
 import { approveOrder } from "@/lib/order-service";
 import { reportError } from "@/lib/error-reporting";
 
@@ -13,7 +13,7 @@ const publicApprovalErrors = new Set([
 ]);
 
 export async function approveOrderAction(id: string, previous: { ok: boolean; message: string }) {
-  const user = await requirePermission("order_admin");
+  const user = await requireCentralOrderMutationPermission();
   try {
     await approveOrder(id);
   } catch (error) {
