@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { reportError } from "@/lib/error-reporting";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 import { authSecret } from "@/lib/auth-secret";
+import { homeForRole } from "@/lib/permissions";
 
 type Permission =
   | "machines.view"
@@ -119,6 +120,7 @@ const branchRoles = new Set(["BRANCH_OWNER", "BRANCH_MANAGER"]);
 const branchRoleAllowedPermissions = new Set<Permission>(["operations", "academy.view"]);
 
 function hasRoutePermission(role: string, permission: Permission, permissions?: Permission[]) {
+  if (permission === "dashboard" && role !== "GENERAL_MANAGER") return false;
   if (branchRoles.has(role) && !branchRoleAllowedPermissions.has(permission)) return false;
   const defaults = rolePermissions[role] ?? [];
   if (permissions == null) return defaults.includes(permission);
@@ -157,16 +159,6 @@ function routePermission(path: string): Permission | null {
   if (path.startsWith("/reports")) return "reports";
 
   return null;
-}
-
-function homeForRole(role: string) {
-  if (role === "WAREHOUSE_MANAGER") return "/warehouse/orders";
-  if (role === "APPOINTMENT_DEPARTMENT") return "/candidates";
-  if (role === "ARCHITECTURE_PROJECT_IMPLEMENTATION") return "/openings";
-  if (["BRANCH_OWNER", "BRANCH_MANAGER"].includes(role)) return "/operations";
-  if (role === "FRANCHISE_MANAGER") return "/branch-portal";
-
-  return "/";
 }
 
 function loginRedirect(request: NextRequest) {
@@ -211,11 +203,15 @@ export async function proxy(request: NextRequest) {
   }
 
   if (path === "/login") {
-    if (session) return NextResponse.redirect(new URL(homeForRole(session.role), request.url));
+    if (session) return NextResponse.redirect(new URL(homeForRole(session.role, session.permissions), request.url));
     return NextResponse.next();
   }
 
   if (!session) return loginRedirect(request);
+
+  if ((path === "/" || path.startsWith("/dashboard")) && session.role !== "GENERAL_MANAGER") {
+    return NextResponse.redirect(new URL(homeForRole(session.role, session.permissions), request.url));
+  }
 
   const permission = routePermission(path);
   const shortageRouteAccess = permission === "order_admin" && hasRoutePermission(session.role, "order_shortages", session.permissions);

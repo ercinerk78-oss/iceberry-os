@@ -137,7 +137,7 @@ const all: Permission[] = [
 export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   { key: "machines.view", label: "Konsinye Makineler: Görüntüleme", description: "Makine envanterini ve hareket geçmişini görüntüler.", group: "Depo ve Lojistik" },
   { key: "machines.manage", label: "Konsinye Makineler: Yönetim", description: "Makine kaydı, teknik durum ve transfer işlemlerini yönetir.", group: "Depo ve Lojistik" },
-  { key: "dashboard", label: "Kontrol Paneli", description: "Genel performans ekranını görüntüler.", group: "Genel" },
+  { key: "dashboard", label: "Kontrol Paneli", description: "Yalnız Genel Müdür rolü için yönetim kontrol paneli.", group: "Genel" },
   { key: "leads", label: "Lead Havuzu", description: "Lead kayıtlarını ve lead detaylarını görüntüler.", group: "Franchise" },
   { key: "appointments", label: "Randevu Oluşturma", description: "Randevu adayları ve randevu takip akışlarını yönetir.", group: "Franchise" },
   { key: "candidates", label: "Franchise Adayları", description: "Franchise aday listesi ve aday detaylarına erişir.", group: "Franchise" },
@@ -203,18 +203,19 @@ const BRANCH_ROLE_ALLOWED_PERMISSIONS = new Set<Permission>(["operations", "acad
 
 export function normalizePermissions(value: unknown, role?: string): Permission[] {
   const fallback = USER_ROLES.includes(role as UserRole) ? ROLE_PERMISSIONS[role as UserRole] : [];
-  if (!Array.isArray(value)) return [...fallback];
+  if (!Array.isArray(value)) return fallback.filter(permission => permission !== "dashboard" || role === "GENERAL_MANAGER");
 
   const allowed = new Set(all);
   const unique = new Set<Permission>();
   for (const item of value) {
-    if (typeof item === "string" && allowed.has(item as Permission)) unique.add(item as Permission);
+    if (typeof item === "string" && allowed.has(item as Permission) && !(item === "dashboard" && role && role !== "GENERAL_MANAGER")) unique.add(item as Permission);
   }
 
   return [...unique];
 }
 
 export function hasPermission(role: string, permission: Permission, permissions?: readonly Permission[] | null) {
+  if (permission === "dashboard" && role !== "GENERAL_MANAGER") return false;
   if (BRANCH_ROLES.has(role) && !BRANCH_ROLE_ALLOWED_PERMISSIONS.has(permission)) return false;
 
   return effectivePermissionsForRole(role, permissions).includes(permission);
@@ -267,12 +268,18 @@ export function routePermission(path: string): Permission | null {
   return null;
 }
 
-export function homeForRole(role: string) {
-  if (role === "WAREHOUSE_MANAGER") return "/warehouse/orders";
-  if (role === "APPOINTMENT_DEPARTMENT") return "/candidates";
-  if (role === "ARCHITECTURE_PROJECT_IMPLEMENTATION") return "/openings";
-  if (["BRANCH_OWNER", "BRANCH_MANAGER"].includes(role)) return "/operations";
-  if (role === "FRANCHISE_MANAGER") return "/branch-portal";
-
-  return "/";
+export function homeForRole(role: string, permissions?: readonly Permission[] | null) {
+  const preferred: Record<string, string> = {
+    GENERAL_MANAGER: "/", OPERATIONS_MANAGER: "/operations/health", WAREHOUSE_MANAGER: "/warehouse/orders",
+    APPOINTMENT_DEPARTMENT: "/candidates", ARCHITECTURE_PROJECT_IMPLEMENTATION: "/openings",
+    BRANCH_OWNER: "/operations", BRANCH_MANAGER: "/operations", FRANCHISE_MANAGER: "/branch-portal",
+    MUHASEBE: "/procurement/orders", TRAINING_DEPARTMENT: "/academy", DOCUMENT_MANAGER: "/documents",
+    ADVERTISING_OPERATIONS: "/openings", OPENING_COORDINATOR: "/openings", AUDITOR: "/operations",
+  };
+  const routes = [preferred[role], "/appointments/list", "/candidates", "/operations", "/branch-portal", "/procurement/orders", "/orders", "/warehouse", "/openings", "/documents", "/academy", "/settings/users", "/reports"];
+  return routes.find(path => {
+    if (!path) return false;
+    const permission = routePermission(path);
+    return permission !== null && hasPermission(role, permission, permissions);
+  }) ?? "/unauthorized";
 }

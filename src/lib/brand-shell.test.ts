@@ -23,13 +23,17 @@ test("mobile brand refresh retains portal, backdrop layers and scroll lock", () 
   assert.match(mobile, /onClick=\{onClose\}/);
 });
 
-test("official existing logo is local and dashboard metrics retain their links", () => {
+test("official existing logo is local and manager dashboard keeps its module links", () => {
   assert.ok(readFileSync("public/iceberry-logo.png").length > 0);
   const logo = readFileSync("src/components/brand-logo.tsx", "utf8");
   assert.match(logo, /src="\/iceberry-logo.png"/);
   assert.match(logo, /alt="Iceberry"/);
-  const dashboard = readFileSync("src/components/dashboard-metric-grid.tsx", "utf8");
-  assert.match(dashboard, /metrics.map/);
-  assert.match(dashboard, /href=\{metric.href\}/);
-  assert.match(dashboard, /number.format\(metric.value\)/);
+  const dashboard = readFileSync("src/app/page.tsx", "utf8");
+  assert.match(dashboard, /managerDashboardLinks/);
+  assert.match(dashboard, /href=\{link.href\}/);
+  assert.match(dashboard, /AppointmentCard/);
+  assert.match(dashboard, /styles.dashboard/);
+  const styles = readFileSync("src/components/brand-shell.module.css", "utf8");
+  assert.match(styles, /border-top: 3px solid #0098d3/);
+  assert.match(styles, /border-top-color: #ed145b/);
 });

@@ -1,342 +1,43 @@
-﻿import Link from "next/link";
-import { reportError } from "@/lib/error-reporting";
-import {
-  CalendarCheck2,
-  CalendarClock,
-  LineChart,
-  MapPinned,
-  MessageSquareText,
-  Store,
-  Target,
-  XCircle,
-} from "lucide-react";
-
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowUpRight, CalendarClock, ChartNoAxesCombined, ClipboardList, HeartPulse, Package, Settings2, Store, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { DashboardMetricGrid } from "@/components/dashboard-metric-grid";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppointmentCard } from "@/components/appointments/appointment-card";
+import { DashboardRefresh } from "@/components/dashboard-refresh";
+import { Button } from "@/components/ui/button";
+import { requireUser } from "@/lib/auth";
+import { hasPermission, homeForRole } from "@/lib/permissions";
+import { loadManagerDashboard } from "@/lib/manager-dashboard-service";
+import { managerDashboardLinks } from "@/lib/manager-dashboard";
 import styles from "@/components/brand-shell.module.css";
-import { activeCandidateWhere, activeLeadWhere } from "@/lib/active-records";
-import { activeMainBranchWhere, currentMainBranchWhere, visibleMainBranchConceptWhere, withNonHotelMainBranchWhere } from "@/lib/branch-visibility";
-import { getTranslations } from "@/lib/i18n/server";
-import {
-  isActiveReportLead,
-  isClosedLead,
-  isCountableAppointment,
-  isConvertedLead,
-  isInvalidLead,
-  isLeadStatus,
-  isReportableLead,
-} from "@/lib/lead-reporting";
-import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
-
-const APPOINTMENT_CALL_UNREACHABLE_STATUSES = ["APPOINTMENT_CALL_UNREACHABLE", "UNREACHABLE"] as const;
-const APPOINTMENT_NO_SHOW_FOLLOW_UP_STATUSES = ["APPOINTMENT_NO_SHOW_FOLLOW_UP"] as const;
-
-async function safe<T>(operation: Promise<T>, fallback: T) {
-  try {
-    return await operation;
-  } catch (error) {
-    reportError("DASHBOARD_METRIC_FALLBACK", error);
-    return fallback;
-  }
-}
+const icons = { appointments: CalendarClock, candidates: UsersRound, reports: ChartNoAxesCombined, machines: Settings2, health: HeartPulse, revenues: Store, purchases: ClipboardList, stock: Package };
 
 export default async function Home() {
-  const { t } = await getTranslations();
-  const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const [
-    activeBranches,
-    totalBranches,
-    leadRows,
-    appointmentRows,
-    todayAppointments,
-    overdueLeadFollowUps,
-    overdueLeadTasks,
-    staffAppointments,
-    activeCandidateCount,
-    passiveCandidateCount,
-    newLocationOpportunities,
-    readyLocationReports,
-    waitingInvestorLocations,
-    negotiatingLocations,
-    score1To3,
-    score4To6,
-    score7To8,
-    score9To10,
-    unscoredCandidates,
-    conceptDistribution,
-    branchConceptDistribution,
-    branchConceptStatusCounts,
-  ] = await Promise.all([
-    prisma.branch.count({ where: activeMainBranchWhere }),
-    prisma.branch.count({ where: currentMainBranchWhere }),
-    safe(
-      prisma.lead.findMany({
-        select: {
-          id: true,
-          status: true,
-          processStatus: true,
-          leadCategory: true,
-          convertedCandidateId: true,
-        },
-      }),
-      [],
-    ),
-    safe(
-      prisma.leadAppointment.findMany({
-        select: {
-          id: true,
-          leadId: true,
-          status: true,
-          appointmentDate: true,
-          lead: { select: { leadCategory: true } },
-        },
-      }),
-      [],
-    ),
-    safe(prisma.leadAppointment.count({ where: { lead: activeLeadWhere({ OR: [{ leadCategory: null }, { leadCategory: { not: "INVALID_FORM" } }] }), status: { not: "CANCELLED" }, appointmentDate: { gte: startOfDay, lt: endOfDay } } }), 0),
-    safe(prisma.lead.count({
-      where: activeLeadWhere({ nextFollowUpAt: { lt: startOfDay }, OR: [{ leadCategory: null }, { leadCategory: { not: "INVALID_FORM" } }] }),
-    }), 0),
-    safe(prisma.leadTask.count({ where: { lead: activeLeadWhere({ OR: [{ leadCategory: null }, { leadCategory: { not: "INVALID_FORM" } }] }), dueDate: { lt: now }, status: { in: ["Açık", "Devam Ediyor"] } } }), 0),
-    safe(prisma.leadAppointment.groupBy({ by: ["assignedUserId"], where: { lead: activeLeadWhere({ OR: [{ leadCategory: null }, { leadCategory: { not: "INVALID_FORM" } }] }) }, _count: { _all: true }, orderBy: { _count: { assignedUserId: "desc" } }, take: 5 }), []),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere() }), 0),
-    safe(prisma.franchiseCandidate.count({ where: { archivedAt: { not: null } } }), 0),
-    safe(prisma.candidateLocation.count({ where: { archivedAt: null, status: "NEW_OPPORTUNITY" } }), 0),
-    safe(prisma.candidateLocation.count({ where: { archivedAt: null, documents: { some: { archivedAt: null, documentType: { in: ["LOCATION_ANALYSIS_PDF", "LOCATION_ANALYSIS_JPEG"] } } } } }), 0),
-    safe(prisma.candidateLocation.count({ where: { archivedAt: null, status: "WAITING_FOR_INVESTOR" } }), 0),
-    safe(prisma.candidateLocation.count({ where: { archivedAt: null, status: "IN_NEGOTIATION" } }), 0),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere({ qualificationScore: { gte: 1, lte: 3 } }) }), 0),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere({ qualificationScore: { gte: 4, lte: 6 } }) }), 0),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere({ qualificationScore: { gte: 7, lte: 8 } }) }), 0),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere({ qualificationScore: { gte: 9, lte: 10 } }) }), 0),
-    safe(prisma.franchiseCandidate.count({ where: activeCandidateWhere({ qualificationScore: null }) }), 0),
-    safe(prisma.concept.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, _count: { select: { candidateConcepts: { where: { candidate: activeCandidateWhere() } } } } },
-      orderBy: { candidateConcepts: { _count: "desc" } },
-      take: 6,
-    }), []),
-    safe(prisma.branchConcept.findMany({
-      where: visibleMainBranchConceptWhere,
-      select: { id: true, name: true, color: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    }), []),
-    safe(prisma.branch.groupBy({
-      by: ["conceptId", "status"],
-      where: withNonHotelMainBranchWhere({ archivedAt: null, conceptId: { not: null } }),
-      _count: { _all: true },
-    }), []),
-  ]);
+  const user = await requireUser();
+  if (!hasPermission(user.role, "dashboard", user.permissions)) redirect(homeForRole(user.role, user.permissions));
+  const data = await loadManagerDashboard(user);
+  const links = managerDashboardLinks.filter(link => hasPermission(user.role, link.permission, user.permissions));
   const number = new Intl.NumberFormat("tr-TR");
-  const overdueFollowUps = overdueLeadFollowUps + overdueLeadTasks;
-  const totalLeads = leadRows.length;
-  const reportableLeads = leadRows.filter(isReportableLead);
-  const activeLeadCountForReport = leadRows.filter(isActiveReportLead).length;
-  const newLeads = reportableLeads.filter((lead) => isLeadStatus(lead, "NEW") && !isConvertedLead(lead) && !isClosedLead(lead)).length;
-  const waitingAppointmentLeads = reportableLeads.filter((lead) => isLeadStatus(lead, "WAITING_FOR_APPOINTMENT") && !isConvertedLead(lead) && !isClosedLead(lead)).length;
-  const convertedLeadCount = reportableLeads.filter(isConvertedLead).length;
-  const closedLeadCount = reportableLeads.filter(isClosedLead).length;
-  const invalidFormLeads = leadRows.filter(isInvalidLead).length;
-  const countableAppointments = appointmentRows.filter(isCountableAppointment);
-  const appointmentCount = countableAppointments.length;
-  const appointmentLeadIds = new Set(countableAppointments.map((appointment) => appointment.leadId));
-  const completedAppointments = countableAppointments.filter((appointment) => appointment.status === "COMPLETED");
-  const scheduledAppointments = countableAppointments.filter((appointment) => appointment.status === "SCHEDULED");
-  const completedLeadIds = new Set(completedAppointments.map((appointment) => appointment.leadId));
-  const appointmentCallUnreachableLeadIds = new Set(
-    reportableLeads
-      .filter((lead) => APPOINTMENT_CALL_UNREACHABLE_STATUSES.some((status) => isLeadStatus(lead, status)))
-      .map((lead) => lead.id),
-  );
-  const appointmentNoShowFollowUpLeadIds = new Set([
-    ...countableAppointments.filter((appointment) => appointment.status === "NO_SHOW").map((appointment) => appointment.leadId),
-    ...reportableLeads
-      .filter((lead) => APPOINTMENT_NO_SHOW_FOLLOW_UP_STATUSES.some((status) => isLeadStatus(lead, status)))
-      .map((lead) => lead.id),
-  ]);
-  const unreachableLeadIds = new Set([...appointmentCallUnreachableLeadIds, ...appointmentNoShowFollowUpLeadIds]);
-  const closedWithoutConversionCount = reportableLeads.filter((lead) => isClosedLead(lead) && !isConvertedLead(lead)).length;
-  const validLeads = Math.max(totalLeads - invalidFormLeads, 0);
-  const conversionRate = validLeads ? Math.round((appointmentLeadIds.size / validLeads) * 100) : 0;
-  const attendanceRate = appointmentLeadIds.size ? Math.round((completedLeadIds.size / appointmentLeadIds.size) * 100) : 0;
-  const unreachableRate = validLeads ? Math.round((unreachableLeadIds.size / validLeads) * 100) : 0;
-  const metrics = [
-    { title: t("dashboard.activeBranches"), value: activeBranches, href: "/branches?status=ACTIVE", change: t("dashboard.active"), description: t("dashboard.activeBranchesDesc"), icon: Store, tone: "bg-teal-50 text-teal-700 ring-teal-200" },
-    { title: t("dashboard.totalBranches"), value: totalBranches, href: "/branches", change: t("dashboard.live"), description: t("dashboard.totalBranchesDesc"), icon: Store, tone: "bg-sky-50 text-sky-700 ring-sky-200" },
-    { title: t("dashboard.newLeads"), value: newLeads, href: "/leads?status=NEW", change: t("leadStatus.NEW"), description: t("dashboard.newLeadsDesc"), icon: MessageSquareText, tone: "bg-sky-50 text-sky-700 ring-sky-200" },
-    { title: t("dashboard.waitingAppointmentLeads"), value: waitingAppointmentLeads, href: "/appointments", change: t("dashboard.appointment"), description: t("dashboard.waitingAppointmentDesc"), icon: CalendarClock, tone: "bg-amber-50 text-amber-700 ring-amber-200" },
-    { title: t("dashboard.todayAppointments"), value: todayAppointments, href: "/appointments?date=today", change: t("dashboard.today"), description: t("dashboard.todayAppointmentsDesc"), icon: CalendarCheck2, tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-    { title: "Aktif Franchise Adayı", value: activeCandidateCount, href: "/candidates", change: "Aktif", description: "Franchise adayları ana listesindeki aktif adaylar.", icon: Target, tone: "bg-lime-50 text-lime-700 ring-lime-200" },
-    { title: "Pasif Franchise Adayı", value: passiveCandidateCount, href: "/candidates?view=passive", change: "Pasif", description: "Pasife alınan franchise adayları.", icon: XCircle, tone: "bg-stone-50 text-stone-700 ring-stone-200" },
-    { title: "Adaya Dönüşen Lead", value: convertedLeadCount, href: "/candidates", change: "Dönüşüm", description: "Franchise adayına çevrilen lead kayıtları.", icon: Target, tone: "bg-cyan-50 text-cyan-700 ring-cyan-200" },
-    { title: "Randevuda Ulaşılamayan", value: appointmentNoShowFollowUpLeadIds.size, href: "/appointments", change: "Takip", description: "Randevu saatinde ulaşılamayan tekil leadler.", icon: XCircle, tone: "bg-rose-50 text-rose-700 ring-rose-200" },
-    { title: "Hatalı Form", value: invalidFormLeads, href: "/reports#lead-raporu", change: "Hariç", description: "Rapor oranlarından hariç tutulan geçersiz başvurular.", icon: XCircle, tone: "bg-zinc-50 text-zinc-700 ring-zinc-200" },
-    { title: t("dashboard.overdueFollowUps"), value: overdueFollowUps, href: "/tasks?filter=overdue", change: t("dashboard.delay"), description: t("dashboard.overdueDesc"), icon: CalendarClock, tone: "bg-orange-50 text-orange-700 ring-orange-200" },
-  ];
-  const reporting = [
-    ["Toplam Lead", totalLeads],
-    ["Aktif Lead", activeLeadCountForReport],
-    ["Adaya Dönüşen", convertedLeadCount],
-    ["Aktif Franchise Adayı", activeCandidateCount],
-    ["Pasif Franchise Adayı", passiveCandidateCount],
-    ["Pasife Alınan", closedLeadCount],
-    ["Hatalı Form / Geçersiz", invalidFormLeads],
-    ["Randevu İçin Ulaşılamayan", appointmentCallUnreachableLeadIds.size],
-    ["Randevuda Ulaşılamayan", appointmentNoShowFollowUpLeadIds.size],
-    ["Görüşülemeyen Lead", unreachableLeadIds.size],
-    ["Dönüşsüz Kapanan", closedWithoutConversionCount],
-    ["Randevu Kaydı", appointmentCount],
-    ["Randevu Alınan Lead", appointmentLeadIds.size],
-    ["Görüşülen Lead", completedLeadIds.size],
-    ["Planlı Randevu", scheduledAppointments.length],
-    [t("dashboard.appointmentConversionRate"), `%${conversionRate}`],
-    [t("dashboard.attendanceRate"), `%${attendanceRate}`],
-    ["Ulaşılamama Oranı", `%${unreachableRate}`],
-  ];
-  const locationOpportunities = [
-    ["Yeni Fırsatlar", newLocationOpportunities, "/locations?status=NEW_OPPORTUNITY"],
-    ["Raporu Hazır", readyLocationReports, "/locations?report=ready"],
-    ["Yatırımcı Bekleyen", waitingInvestorLocations, "/locations?status=WAITING_FOR_INVESTOR"],
-    ["Görüşme Aşamasında", negotiatingLocations, "/locations?status=IN_NEGOTIATION"],
-  ] as const;
-  const scoreDistribution = [
-    ["1-3", score1To3],
-    ["4-6", score4To6],
-    ["7-8", score7To8],
-    ["9-10", score9To10],
-    ["Puansız", unscoredCandidates],
-  ] as const;
-  const branchConceptCountMap = new Map<string, { total: number; active: number; opening: number }>();
-  for (const row of branchConceptStatusCounts) {
-    if (!row.conceptId) continue;
-    const current = branchConceptCountMap.get(row.conceptId) ?? { total: 0, active: 0, opening: 0 };
-    const count = row._count._all;
-    current.total += count;
-    if (row.status === "ACTIVE") current.active += count;
-    if (["PLANNED", "IN_SETUP", "READY_TO_OPEN", "CONTRACTED"].includes(row.status)) current.opening += count;
-    branchConceptCountMap.set(row.conceptId, current);
-  }
-
-  return (
-    <AppShell activeHref="/dashboard" eyebrow={t("dashboard.eyebrow")} title={t("dashboard.title")}>
-      <div className={`${styles.dashboard} space-y-7`}>
-        <DashboardMetricGrid metrics={metrics} />
-
-        <section className="grid gap-4 xl:grid-cols-[1fr_0.8fr]">
-          <Card className="shadow-none">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <LineChart className="size-5" />
-                {t("dashboard.leadAppointmentReports")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-2">
-              {reporting.map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-4">
-                  <p className="text-sm text-[#65705f]">{label}</p>
-                  <p className="mt-2 text-2xl font-semibold">{typeof value === "number" ? number.format(value) : value}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-none">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Target className="size-5" />
-                {t("dashboard.staffAppointments")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {staffAppointments.map((item) => (
-                <div key={item.assignedUserId ?? t("dashboard.unassigned")} className="flex items-center justify-between rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-3">
-                  <span className="text-sm font-medium">{item.assignedUserId ?? t("dashboard.unassigned")}</span>
-                  <Badge>{number.format(item._count._all)}</Badge>
-                </div>
-              ))}
-              {!staffAppointments.length ? <p className="py-8 text-center text-sm text-[#65705f]">{t("dashboard.noAppointmentData")}</p> : null}
-            </CardContent>
-          </Card>
-        </section>
-
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MapPinned className="size-5" />
-              Lokasyon Fırsatları
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-4">
-            {locationOpportunities.map(([label, value, href]) => (
-              <Link key={label} href={href} className="rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-4 hover:border-[#17201b]">
-                <p className="text-sm text-[#65705f]">{label}</p>
-                <p className="mt-2 text-2xl font-semibold">{number.format(value)}</p>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>Konsept Bazlı Şube Dağılımı</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {branchConceptDistribution.map((concept) => {
-              const counts = branchConceptCountMap.get(concept.id) ?? { total: 0, active: 0, opening: 0 };
-
-              return (
-                <Link key={concept.id} href={`/branches?concept=${concept.id}`} className="rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-4 hover:border-[#17201b]">
-                  <div className="flex items-center gap-2">
-                    <span className="size-3 rounded-full" style={{ backgroundColor: concept.color }} />
-                    <p className="font-semibold">{concept.name}</p>
-                  </div>
-                  <p className="mt-3 text-2xl font-semibold">{number.format(counts.total)}</p>
-                  <p className="mt-1 text-sm text-[#65705f]">Aktif: {number.format(counts.active)} · Açılış: {number.format(counts.opening)}</p>
-                </Link>
-              );
-            })}
-            {!branchConceptDistribution.length ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-[#65705f] xl:col-span-4">Şube konsepti dağılımı için henüz veri yok.</p> : null}
-          </CardContent>
-        </Card>
-
-        <section className="grid gap-4 xl:grid-cols-2">
-          <Card className="shadow-none">
-            <CardHeader>
-              <CardTitle>Yatırımcı Puanı Dağılımı</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-5">
-              {scoreDistribution.map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-4">
-                  <p className="text-sm text-[#65705f]">{label}</p>
-                  <p className="mt-2 text-2xl font-semibold">{number.format(value)}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-none">
-            <CardHeader>
-              <CardTitle>Konsept Bazlı Aday Dağılımı</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {conceptDistribution.map((concept) => (
-                <div key={concept.id} className="flex items-center justify-between rounded-lg border border-[#edf0e9] bg-[#f8faf6] p-3">
-                  <span className="text-sm font-medium">{concept.name}</span>
-                  <Badge>{number.format(concept._count.candidateConcepts)}</Badge>
-                </div>
-              ))}
-              {!conceptDistribution.length ? <p className="py-8 text-center text-sm text-[#65705f]">Konsept dağılımı için henüz veri yok.</p> : null}
-            </CardContent>
-          </Card>
-        </section>
-      </div>
-    </AppShell>
-  );
+  const todayLabel = new Intl.DateTimeFormat("tr-TR", { dateStyle: "full", timeZone: "Europe/Istanbul" }).format(new Date(`${data.today}T12:00:00+03:00`));
+  return <AppShell activeHref="/dashboard" eyebrow="Genel Müdür" title="Kontrol Paneli" action={<DashboardRefresh />}>
+    <div className={`${styles.dashboard} min-w-0 space-y-8`}>
+      {links.some(link => link.id === "appointments") ? <section aria-labelledby="dashboard-appointments" className="min-w-0">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7ed] pb-4">
+          <div><h2 id="dashboard-appointments" className="flex items-center gap-2 text-lg font-semibold"><CalendarClock className="size-5 text-[#0077ac]" />Randevular</h2><p className="mt-1 text-sm text-[#526371]">Bugünkü randevular · {todayLabel}{data.appointments ? ` · ${number.format(data.appointments.length)} randevu` : ""}</p></div>
+          <Button asChild variant="outline" size="sm"><Link href="/appointments/list">Tüm Randevular<ArrowUpRight className="size-4" /></Link></Button>
+        </div>
+        {data.appointments === null ? <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Randevu verileri yüklenemedi. Yenileyip tekrar deneyin.</p> : data.appointments.length ? <div className="grid min-w-0 gap-4 xl:grid-cols-2">{data.appointments.map(appointment => <AppointmentCard key={appointment.id} appointment={appointment} />)}</div> : <p className="border-b py-6 text-sm text-[#526371]">Bugün için randevu bulunmuyor.</p>}
+      </section> : null}
+      {links.some(link => link.id === "candidates") ? <section aria-labelledby="dashboard-candidates">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7ed] pb-4"><h2 id="dashboard-candidates" className="flex flex-wrap items-center gap-2 text-lg font-semibold"><UsersRound className="size-5 text-[#0077ac]" />Franchise Adayları{data.candidates ? <span className="text-sm font-normal text-[#526371]">· {number.format(data.candidates.total)} aktif aday</span> : null}</h2><Link href="/candidates" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0077ac]">Tüm Adaylar<ArrowUpRight className="size-4" /></Link></div>
+        {data.candidates ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5">{data.candidates.ranges.map(range => <Link key={range.label} href={range.href} className="rounded-lg border border-[#dfe7ed] bg-white p-4 transition hover:border-[#008fc9] focus-visible:outline-2 focus-visible:outline-[#008fc9]"><p className="text-sm font-semibold text-[#526371]">{range.label} puan</p><p className="mt-2 text-3xl font-semibold tabular-nums text-[#26333d]">{number.format(range.count)}</p></Link>)}<div className="rounded-lg border border-dashed border-[#dfe7ed] p-4"><p className="text-sm font-semibold text-[#526371]">Puansız</p><p className="mt-2 text-3xl font-semibold tabular-nums">{number.format(data.candidates.unscored)}</p></div></div> : <p role="alert" className="text-sm text-amber-900">Aday puanları yüklenemedi. Yenileyip tekrar deneyin.</p>}
+      </section> : null}
+      <section aria-label="Yönetim kısayolları" className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">{links.filter(link => link.id !== "appointments" && link.id !== "candidates").map(link => {
+        const Icon = icons[link.id];
+        return <Link key={link.id} href={link.href} className="group flex min-h-28 min-w-0 items-center gap-4 rounded-lg border border-[#dfe7ed] bg-white p-5 transition hover:border-[#008fc9] hover:shadow-sm focus-visible:outline-2 focus-visible:outline-[#008fc9]"><span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#eaf6fc] text-[#0077ac]"><Icon className="size-5" /></span><h2 className="min-w-0 flex-1 break-words text-base font-semibold">{link.title}</h2><ArrowUpRight className="size-4 shrink-0 text-[#6a7884] group-hover:text-[#0077ac]" /></Link>;
+      })}</section>
+    </div>
+  </AppShell>;
 }
-

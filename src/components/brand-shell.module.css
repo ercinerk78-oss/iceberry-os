@@ -9,13 +9,13 @@
   top: 0;
   height: 100dvh;
   width: 272px;
-  border-right: 1px solid #e0e8ef;
-  background: #fff;
-  color: #26333d;
+  border-right: 1px solid #35424b;
+  background: #202a31;
+  color: #e5edf2;
 }
 
 .brand {
-  border-bottom: 1px solid #e9eef3;
+  border-bottom: 1px solid #3a454d;
   padding: 0 8px 20px;
 }
 
@@ -26,106 +26,74 @@
 
 .navigation {
   scrollbar-width: thin;
-  scrollbar-color: #cbdce7 transparent;
+  scrollbar-color: #586772 transparent;
 }
 
 .navigation button,
 .navigation a {
-  color: #526371;
+  color: #c8d5dd;
   letter-spacing: 0;
 }
 
 .navigation button:hover,
 .navigation a:hover {
-  background: #f0f7fc;
-  color: #0077ac;
+  background: #2d3b44;
+  color: #fff;
 }
 
 .navigation button[aria-expanded="true"] {
-  background: #f1f7fb;
-  color: #0077ac;
+  background: #2d3b44;
+  color: #c3ecfb;
 }
 
 .navigation a[aria-current="page"] {
-  background: #eaf6fc;
-  color: #006b9b;
+  background: #153f52;
+  color: #a7e5fc;
   box-shadow: inset 3px 0 #0098d3;
   font-weight: 700;
 }
 
 .navigation a:focus-visible,
 .navigation button:focus-visible {
-  outline-color: #008fc9;
+  outline-color: #7ed7fa;
 }
 
 .navigation :global(.border-l) {
-  border-color: #dfeaf1;
+  border-color: #42525d;
 }
 
 .drawer {
-  background: #fff;
-  color: #26333d;
-  border-right: 1px solid #e0e8ef;
+  background: #202a31;
+  color: #e5edf2;
+  border-right: 1px solid #35424b;
 }
 
 .footer {
   margin-top: auto;
-  border-top: 1px solid #e9eef3;
+  border-top: 1px solid #3a454d;
   padding: 16px 8px 0;
-  color: #71818e;
+  color: #b7c6cf;
   font-size: 12px;
 }
 
-.dashboard {
-  letter-spacing: 0;
+.footer span:first-child { color: #7ed7fa; }
+.footer span:last-child { color: #ff78a3; }
+
+.dashboard section > div.grid > a,
+.dashboard section[aria-label="Yönetim kısayolları"] > a {
+  border-top: 3px solid #0098d3;
 }
 
-.dashboard :global([data-slot="card"]) {
-  border-color: #e0e8ef;
+.dashboard section > div.grid > a:nth-child(even),
+.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) {
+  border-top-color: #ed145b;
 }
 
-.metrics :global([data-slot="card"]) {
-  position: relative;
-  overflow: hidden;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgb(28 57 78 / 3%);
-}
-
-.metrics > a:nth-child(3n + 1) :global([data-slot="card"]) { border-top: 3px solid #0098d3; }
-.metrics > a:nth-child(3n + 2) :global([data-slot="card"]) { border-top: 3px solid #ed145b; }
-.metrics > a:nth-child(3n) :global([data-slot="card"]) { border-top: 3px solid #36a48c; }
-
-.dashboard > section:not(.metrics) > :global([data-slot="card"]),
-.dashboard > :global([data-slot="card"]) {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.dashboard :global([data-slot="card-title"]) {
-  color: #26333d;
-  letter-spacing: 0;
-}
-
-.dashboard > section:not(.metrics) :global([data-slot="card-header"]),
-.dashboard > :global([data-slot="card"]) > :global([data-slot="card-header"]) {
-  padding-inline: 0;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e0e8ef;
-}
-
-.dashboard > section:not(.metrics) :global([data-slot="card-content"]),
-.dashboard > :global([data-slot="card"]) > :global([data-slot="card-content"]) {
-  padding-inline: 0;
-}
-
-.dashboard :global([data-slot="card-content"]) > div,
-.dashboard :global([data-slot="card-content"]) > a {
-  background: #fff;
-  border-color: #e0e8ef;
+.dashboard section[aria-label="Yönetim kısayolları"] > a:nth-child(even) > span {
+  background: #fff0f5;
+  color: #c7104c;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navigation *, .metrics * { transition: none; }
+  .navigation * { transition: none; }
 }

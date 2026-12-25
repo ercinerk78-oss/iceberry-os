@@ -80,9 +80,10 @@ type MobileNavigationProps = {
   dashboard: MobileNavigationItem | null;
   groups: MobileNavigationGroup[];
   activeHref: string;
+  homeHref?: string;
 };
 
-export function MobileNavigation({ dashboard, groups, activeHref }: MobileNavigationProps) {
+export function MobileNavigation({ dashboard, groups, activeHref, homeHref = "/dashboard" }: MobileNavigationProps) {
   const activeGroup = activeNavigationGroupId(groups, activeHref);
   const [open, setOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
@@ -116,15 +117,15 @@ export function MobileNavigation({ dashboard, groups, activeHref }: MobileNaviga
         className={`${styles.drawer} fixed left-0 top-0 z-[100] flex h-[100dvh] w-[min(88vw,22rem)] flex-col overflow-y-auto px-4 py-5 shadow-2xl lg:hidden`}
       >
         <div className="flex items-center justify-between gap-3">
-          <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-3">
-            <BrandLogo />
+          <Link href={homeHref} onClick={() => setOpen(false)} className="flex items-center gap-3">
+            <BrandLogo dark />
           </Link>
           <Button
             type="button"
             size="icon"
             variant="ghost"
             aria-label="Mobil menüyü kapat"
-            className="size-9 text-[#526371] hover:bg-[#eaf6fc] hover:text-[#0077ac]"
+            className="size-9 text-[#c8d5dd] hover:bg-[#33414b] hover:text-white"
             onClick={() => setOpen(false)}
           >
             <X className="size-5" />

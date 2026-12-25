@@ -114,6 +114,6 @@ export async function audit(action: string, entityType: string, entityId: string
   });
 }
 
-export async function redirectHome(role: string) {
-  redirect(homeForRole(role));
+export async function redirectHome(role: string, permissions?: readonly Permission[]) {
+  redirect(homeForRole(role, permissions));
 }

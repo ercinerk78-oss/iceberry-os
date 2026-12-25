@@ -14,8 +14,9 @@ test("explicit permissions revoke defaults, including an empty selection", () =>
 test("legacy roles without overrides retain their existing defaults", () => {
   for (const role of USER_ROLES) {
     for (const permission of ROLE_PERMISSIONS[role]) {
-      assert.equal(hasPermission(role, permission), true, `${role}:${permission}`);
-      assert.equal(hasPermission(role, permission, null), true);
+      const allowed = permission !== "dashboard" || role === "GENERAL_MANAGER";
+      assert.equal(hasPermission(role, permission), allowed, `${role}:${permission}`);
+      assert.equal(hasPermission(role, permission, null), allowed);
     }
   }
 });

@@ -47,7 +47,7 @@ export async function login(_state: LoginState, fd: FormData): Promise<LoginStat
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await setSession({ id: user.id, role: user.role, passwordHash: user.passwordHash, sessionVersion: user.sessionVersion, permissions }, fd.get("remember") === "on");
   await audit("LOGIN", "User", user.id, "Kullanıcı giriş yaptı.", user.id);
-  redirect(homeForRole(user.role));
+  redirect(homeForRole(user.role, permissions));
 }
 
 export async function logout() {

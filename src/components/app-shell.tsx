@@ -14,7 +14,7 @@ import styles from "./brand-shell.module.css";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { DocumentPermissionsProvider } from "@/components/documents/document-permissions";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, homeForRole } from "@/lib/permissions";
 import { getTranslations } from "@/lib/i18n/server";
 import { visibleNavigationForRole } from "@/lib/navigation";
 
@@ -36,6 +36,7 @@ export async function AppShell({
   const user = await requireUser();
   const { locale, t } = await getTranslations();
   const visibleNavigation = visibleNavigationForRole(user.role, user.permissions);
+  const homeHref = homeForRole(user.role, user.permissions);
   const dashboard = visibleNavigation.dashboard
     ? ({ ...visibleNavigation.dashboard, label: t(visibleNavigation.dashboard.key) } satisfies SidebarNavigationItem)
     : null;
@@ -51,8 +52,8 @@ export async function AppShell({
     <main className={`${styles.shell} min-h-screen`}>
       <div className="flex min-h-screen">
         <aside className={`${styles.sidebar} hidden shrink-0 px-4 py-5 lg:flex lg:flex-col`}>
-          <Link href="/dashboard" className={styles.brand} aria-label="Iceberry OS">
-            <BrandLogo />
+          <Link href={homeHref} className={styles.brand} aria-label="Iceberry OS">
+            <BrandLogo dark />
           </Link>
 
           <SidebarNavigation key={activeHref} dashboard={dashboard} groups={navigationGroups} activeHref={activeHref} />
@@ -64,7 +65,7 @@ export async function AppShell({
           <header className={`${styles.header} sticky top-0 z-30 px-4 py-4 md:px-8`}>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <MobileNavigation key={activeHref} dashboard={mobileDashboard} groups={mobileGroups} activeHref={activeHref} />
+                <MobileNavigation key={activeHref} dashboard={mobileDashboard} groups={mobileGroups} activeHref={activeHref} homeHref={homeHref} />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#0077ac]">{eyebrow}</p>
                   <h2 className="break-words text-xl font-semibold md:text-2xl">

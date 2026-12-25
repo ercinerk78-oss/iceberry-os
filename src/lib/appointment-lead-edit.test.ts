@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 test("appointment list exposes the existing lead editor after scheduling", () => {
   const page = readFileSync("src/app/appointments/list/page.tsx", "utf8");
   assert.match(page, /requirePermission\("appointments"\)/);
-  assert.match(page, /AppointmentLeadEditDialog lead=\{appointment.lead\}/);
+  assert.match(page, /AppointmentCard key=\{appointment.id\} appointment=\{appointment\}/);
+  const card = readFileSync("src/components/appointments/appointment-card.tsx", "utf8");
+  assert.match(card, /AppointmentLeadEditDialog lead=\{appointment.lead\}/);
   for (const field of ["email", "source", "description"]) assert.match(page, new RegExp(`${field}: true`));
 });
 test("lead edits revalidate appointment screens without recreating appointments or tasks", () => {

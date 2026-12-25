@@ -504,6 +504,9 @@ export async function openCandidateFromCompletedAppointment(
 
     revalidatePath("/appointments");
     revalidatePath("/candidates");
+    revalidatePath("/appointments/list");
+    revalidatePath("/");
+    revalidatePath("/dashboard");
     if (conversion.success && conversion.candidateId) revalidatePath(`/candidates/${conversion.candidateId}`);
     redirectHref = conversion.success && conversion.candidateId ? `/candidates/${conversion.candidateId}` : undefined;
   } catch (error) {
