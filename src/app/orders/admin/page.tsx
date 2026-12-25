@@ -43,14 +43,15 @@ export default async function AdminOrders({
   return (
     <AppShell activeHref="/orders/admin" eyebrow="Merkez sipariş yönetimi" title="Siparişler">
       <div className="space-y-4">
-        <form className="flex flex-wrap gap-2 rounded-xl border bg-white p-4">
+        <form className="flex flex-wrap gap-2 rounded-lg border bg-white p-3">
           <input
             name="q"
             defaultValue={params.q}
             placeholder="Sipariş no veya şube grubu ara"
-            className="h-10 min-w-64 rounded-lg border px-3"
+            aria-label="Sipariş veya müşteri ara"
+            className="h-10 w-full min-w-0 rounded-lg border px-3 sm:w-64"
           />
-          <select name="status" defaultValue={params.status} className="h-10 rounded-lg border px-3">
+          <select name="status" aria-label="Sipariş durumu" defaultValue={params.status} className="h-10 min-w-0 flex-1 rounded-lg border px-3 sm:flex-none">
             <option value="">Tüm durumlar</option>
             {ORDER_STATUSES.filter(([value]) => !["DRAFT", "DRAFT_CANCELLED"].includes(value)).map(([value]) => (
               <option key={value} value={value}>
@@ -58,7 +59,7 @@ export default async function AdminOrders({
               </option>
             ))}
           </select>
-          <button className="rounded-lg bg-[#17201b] px-4 text-white">Filtrele</button>
+          <button className="h-10 rounded-lg bg-[#17201b] px-4 text-white">Filtrele</button>
         </form>
         <OrderTable orders={orders} admin canApprove={canApprove} />
       </div>

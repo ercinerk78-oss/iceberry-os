@@ -23,31 +23,37 @@ type Row = {
 };
 
 export function OrderTable({ orders, admin = false, canApprove = admin }: { orders: Row[]; admin?: boolean; canApprove?: boolean }) {
+  const headers = admin
+    ? ["Şube / Müşteri", "Durum", "Kalem", "Sipariş", "Tutar", "Tarih", "İşlem"]
+    : ["Sipariş", "Şube / Müşteri", "Durum", "Kalem", "Tutar", "Tarih", "İşlem"];
+  const cellClass = admin
+    ? "block min-w-0 break-words px-2 py-1 align-top before:mb-0.5 before:block before:text-[11px] before:font-semibold before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:px-2.5 md:py-2.5 md:before:hidden"
+    : "p-3";
   return (
-    <div className="overflow-x-auto rounded-xl border bg-white">
-      <table className="w-full min-w-[850px] text-sm">
-        <thead className="bg-[#f1f4ef] text-left">
+    <div className={`overflow-x-auto border bg-white ${admin ? "rounded-lg" : "rounded-xl"}`}>
+      <table className={admin ? "block w-full text-sm md:table md:min-w-[720px]" : "w-full min-w-[850px] text-sm"}>
+        <thead className={`bg-[#f1f4ef] text-left ${admin ? "hidden md:table-header-group" : ""}`}>
           <tr>
-            {["Sipariş", "Şube / Müşteri", "Durum", "Kalem", "Tutar", "Tarih", "İşlem"].map((header) => (
-              <th key={header} className="p-3">
+            {headers.map((header) => (
+              <th key={header} scope="col" className={admin ? "px-2.5 py-2" : "p-3"}>
                 {header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className={admin ? "block md:table-row-group" : undefined}>
           {orders.map((order) => (
-            <tr key={order.id} className={`border-t ${order.items.some((item) => orderShortageState(item) === "open") ? "bg-rose-50" : ""}`}>
-              <td className="p-3 font-semibold">{order.orderNumber}</td>
-              <td className="p-3">
+            <tr key={order.id} className={`border-t ${admin ? "grid grid-cols-2 gap-x-3 py-2 md:table-row md:py-0" : ""} ${order.items.some((item) => orderShortageState(item) === "open") ? "bg-rose-50" : ""}`}>
+              {!admin ? <td className="p-3 font-semibold">{order.orderNumber}</td> : null}
+              <td data-label="Şube / Müşteri" className={`${cellClass} ${admin ? "col-span-2 md:max-w-[220px]" : ""}`}>
                 {order.customerName ?? order.franchisee?.companyName ?? order.branch?.branchName ?? "Şube belirtilmedi"}
-                <div className="text-xs text-[#65705f]">{order.orderType === "EXTERNAL_SALE" ? "Harici Satış" : order.branch?.branchName ?? "Genel"}</div>
+                {(!admin || order.orderType === "EXTERNAL_SALE" || (order.branch?.branchName && order.branch.branchName !== (order.customerName ?? order.franchisee?.companyName ?? order.branch.branchName))) ? <div className="text-xs text-[#65705f]">{order.orderType === "EXTERNAL_SALE" ? "Harici Satış" : order.branch?.branchName ?? "Genel"}</div> : null}
               </td>
-              <td className="p-3">
-                <Badge variant="outline">{warehouseLabel(ORDER_STATUSES, order.status)}</Badge>
+              <td data-label="Durum" className={cellClass}>
+                <Badge variant="outline" className={admin ? "max-w-full whitespace-normal text-left" : undefined}>{warehouseLabel(ORDER_STATUSES, order.status)}</Badge>
                 <div className="mt-1 text-xs">Fatura: {order.invoiceStatus}</div>
               </td>
-              <td className="p-3">
+              <td data-label="Kalem" className={`${cellClass} ${admin ? "md:max-w-[190px]" : ""}`}>
                 {order.items.length} / {order.items.reduce((total, item) => total + item.quantity, 0)} ürün
                 {order.items.filter((item) => orderShortageState(item) !== "none").map((item,index) => (
                   <div key={item.id ?? index} className={`mt-1 max-w-sm text-sm font-semibold ${orderShortageState(item) === "open" ? "text-rose-700" : "text-emerald-700"}`}>
@@ -56,10 +62,11 @@ export function OrderTable({ orders, admin = false, canApprove = admin }: { orde
                   </div>
                 ))}
               </td>
-              <td className="p-3">{money(order.grandTotal, order.currency)}</td>
-              <td className="p-3">{dateTime(order.createdAt)}</td>
-              <td className="p-3">
-                <div className="flex gap-1">
+              {admin ? <td data-label="Sipariş" className={`${cellClass} font-semibold md:max-w-[130px]`}>{order.orderNumber}</td> : null}
+              <td data-label="Tutar" className={`${cellClass} tabular-nums`}>{money(order.grandTotal, order.currency)}</td>
+              <td data-label="Tarih" className={cellClass}>{dateTime(order.createdAt)}</td>
+              <td data-label="İşlem" className={cellClass}>
+                <div className={`flex gap-1 ${admin ? "flex-wrap" : ""}`}>
                   <Button asChild size="sm" variant="outline">
                     <Link href={admin ? `/orders/admin/${order.id}` : `/warehouse/orders/${order.id}`}>İncele</Link>
                   </Button>
@@ -71,8 +78,8 @@ export function OrderTable({ orders, admin = false, canApprove = admin }: { orde
             </tr>
           ))}
           {!orders.length ? (
-            <tr>
-              <td colSpan={7} className="p-10 text-center text-[#65705f]">
+            <tr className={admin ? "block md:table-row" : undefined}>
+              <td colSpan={7} className={`${admin ? "block p-5 md:table-cell" : "p-10"} text-center text-[#65705f]`}>
                 Kayıt bulunamadı.
               </td>
             </tr>
